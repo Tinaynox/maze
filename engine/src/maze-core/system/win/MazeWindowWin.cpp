@@ -751,6 +751,25 @@ namespace Maze
             }
 
             
+            case WM_GETMINMAXINFO:
+            {
+                Vec2U const& minClientSize = m_params->minClientSize;
+                if (minClientSize.x == 0 && minClientSize.y == 0)
+                    break;
+
+                RECT minWindowRect = { 0, 0, (LONG)minClientSize.x, (LONG)minClientSize.y };
+                AdjustWindowRectEx(
+                    &minWindowRect,
+                    (DWORD)GetWindowLongPtr(m_handle, GWL_STYLE),
+                    false,
+                    (DWORD)GetWindowLongPtr(m_handle, GWL_EXSTYLE));
+
+                MINMAXINFO* minMaxInfo = reinterpret_cast<MINMAXINFO*>(_lParam);
+                minMaxInfo->ptMinTrackSize.x = minWindowRect.right - minWindowRect.left;
+                minMaxInfo->ptMinTrackSize.y = minWindowRect.bottom - minWindowRect.top;
+                return false;
+            }
+
             case WM_STYLECHANGED:
             {
                 break;

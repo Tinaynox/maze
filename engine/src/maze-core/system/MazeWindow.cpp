@@ -104,6 +104,7 @@ namespace Maze
     bool WindowParams::init(WindowParamsPtr const& _windowParams)
     {
         clientSize = _windowParams->clientSize;
+        minClientSize = _windowParams->minClientSize;
         bpp = _windowParams->bpp;
         windowMode = _windowParams->windowMode;
         minimized = _windowParams->minimized;

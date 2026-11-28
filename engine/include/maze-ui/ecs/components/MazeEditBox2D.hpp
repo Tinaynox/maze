@@ -73,7 +73,8 @@ namespace Maze
         //////////////////////////////////////////
         enum class MAZE_UI_API EditBoxFlags : U8
         {
-            DontDeselectOnTextInput = MAZE_BIT(0)
+            DontDeselectOnTextInput = MAZE_BIT(0),
+            Multiline = MAZE_BIT(1)
         };
 
     public:
@@ -219,6 +220,12 @@ namespace Maze
         //////////////////////////////////////////
         void moveCursor(S32 _delta, bool _wordJump = false);
 
+        //////////////////////////////////////////
+        void moveCursorRows(S32 _rowsDelta);
+
+        //////////////////////////////////////////
+        inline bool isMultiline() const { return (m_editBoxFlags & U8(EditBoxFlags::Multiline)) != 0; }
+
 
         //////////////////////////////////////////
         inline void addChar(char _char) { insertTextAtCursor(&_char, 1); }
@@ -300,6 +307,12 @@ namespace Maze
 
         //////////////////////////////////////////
         void notifyClick(Vec2F const& _positionOS, CursorInputEvent& _inputEvent);
+
+        //////////////////////////////////////////
+        Size findLineStart(Size _offset) const;
+
+        //////////////////////////////////////////
+        Size findLineEnd(Size _offset) const;
 
         //////////////////////////////////////////
         void updateTextRenderer();

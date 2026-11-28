@@ -1263,18 +1263,30 @@ namespace Maze
     //////////////////////////////////////////
     inline S32 CreateRenderWindow(
         Vec2U const& _size,
-        MonoString* _title)
+        MonoString* _title,
+        bool _resizable,
+        Vec2U const& _minSize)
     {
-        Char* cstr = mono_string_to_utf8(_title);
+        Char* titleUtf8 = mono_string_to_utf8(_title);
+
+        WindowParams::Flags flags = WindowParams::Flags(WindowStyleFlags::Titlebar | WindowStyleFlags::CloseButton | WindowStyleFlags::Background);
+        if (_resizable)
+            flags = WindowParams::Flags(flags | WindowStyleFlags::Resizable | WindowStyleFlags::MinimizeButton | WindowStyleFlags::MaximizeButton);
 
         RenderWindowParams params;
         params.windowParams =
             WindowParams::Create(
                 _size,
                 32,
-                cstr);
+                titleUtf8,
+                WindowMode::Windowed,
+                false,
+                0,
+                0,
+                flags);
+        params.windowParams->minClientSize = _minSize;
 
-        mono_free(cstr);
+        mono_free(titleUtf8);
 
         RenderWindowPtr renderWindow = RenderWindow::Create(params);
         renderWindow.incRef();
@@ -1296,6 +1308,13 @@ namespace Maze
             func();
         else
             TaskManager::GetInstancePtr()->addMainThreadTask(func);
+    }
+
+    //////////////////////////////////////////
+    inline bool RenderWindowGetFocused(S32 _resourceId)
+    {
+        RenderWindow* renderWindow = (RenderWindow*)RenderWindow::GetResourceFast(_resourceId);
+        return renderWindow && renderWindow->getFocused();
     }
 
     //////////////////////////////////////////
@@ -2193,6 +2212,7 @@ namespace Maze
         // RenderWindow
         MAZE_GRAPHICS_MONO_BIND_FUNC(CreateRenderWindow);
         MAZE_GRAPHICS_MONO_BIND_FUNC(DestroyRenderWindow);
+        MAZE_GRAPHICS_MONO_BIND_FUNC(RenderWindowGetFocused);
 
         // EcsRenderScene
         MAZE_GRAPHICS_MONO_BIND_FUNC(EcsRenderSceneGetRenderTarget);

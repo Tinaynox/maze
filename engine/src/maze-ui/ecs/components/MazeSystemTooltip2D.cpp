@@ -42,6 +42,7 @@
 #include "maze-graphics/ecs/helpers/MazeSystemUIHelper.hpp"
 #include "maze-graphics/managers/MazeMaterialManager.hpp"
 #include "maze-core/math/MazeMath.hpp"
+#include "maze-core/managers/MazeInputManager.hpp"
 
 
 //////////////////////////////////////////
@@ -72,6 +73,7 @@ namespace Maze
     //////////////////////////////////////////
     SystemTooltip2D::~SystemTooltip2D()
     {
+        unsubscribeElement();
         destroyView();
     }
 
@@ -93,12 +95,34 @@ namespace Maze
     void SystemTooltip2D::processEntityAwakened()
     {
         m_transform = getEntityRaw()->ensureComponent<Transform2D>();
+        unsubscribeElement();
         m_element = getEntityRaw()->getComponent<UIElement2D>();
+        if (m_element)
+            m_element->eventFocusChanged.subscribe(this, &SystemTooltip2D::notifyFocusChanged);
+    }
+
+    //////////////////////////////////////////
+    void SystemTooltip2D::notifyFocusChanged(bool _focused)
+    {
+        if (!_focused)
+        {
+            m_hoverTime = 0.0f;
+            hide();
+        }
+    }
+
+    //////////////////////////////////////////
+    void SystemTooltip2D::unsubscribeElement()
+    {
+        if (m_element)
+            m_element->eventFocusChanged.unsubscribe(this);
     }
 
     //////////////////////////////////////////
     void SystemTooltip2D::processComponentRemoved()
     {
+        unsubscribeElement();
+        m_element.reset();
         destroyView();
     }
 
@@ -117,7 +141,13 @@ namespace Maze
     //////////////////////////////////////////
     void SystemTooltip2D::update(F32 _dt)
     {
-        bool hovered = m_element && m_element->getFocused() && !m_element->getPressed() && !m_text.empty();
+        InputManager* inputManager = InputManager::GetInstancePtr();
+        bool anyCursorButtonDown = inputManager && (
+            inputManager->getCursorButtonState(0, 0) ||
+            inputManager->getCursorButtonState(0, 1) ||
+            inputManager->getCursorButtonState(0, 2));
+
+        bool hovered = m_element && m_element->getFocused() && !m_element->getPressed() && !anyCursorButtonDown && !m_text.empty();
         if (!hovered)
         {
             m_hoverTime = 0.0f;

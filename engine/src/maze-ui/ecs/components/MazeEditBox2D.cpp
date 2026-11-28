@@ -180,14 +180,38 @@ namespace Maze
                         moveCursor(1, _event.isControlDown());
                         break;
                     }
+                    case KeyCode::Up:
+                    {
+                        if (isMultiline())
+                            moveCursorRows(-1);
+                        break;
+                    }
+                    case KeyCode::Down:
+                    {
+                        if (isMultiline())
+                            moveCursorRows(1);
+                        break;
+                    }
                     case KeyCode::Home:
                     {
-                        setCursorPosition(0);
+                        if (isMultiline() && !_event.isControlDown())
+                            setCursorPosition(findLineStart(m_cursorPosition));
+                        else
+                            setCursorPosition(0);
                         break;
                     }
                     case KeyCode::End:
                     {
-                        setCursorPosition(m_textUtf8.size());
+                        if (isMultiline() && !_event.isControlDown())
+                            setCursorPosition(findLineEnd(m_cursorPosition));
+                        else
+                            setCursorPosition(m_textUtf8.size());
+                        break;
+                    }
+                    case KeyCode::Escape:
+                    {
+                        if (isMultiline())
+                            setSelected(false);
                         break;
                     }
                     case KeyCode::C:
@@ -213,6 +237,13 @@ namespace Maze
                     }
                     case KeyCode::Enter:
                     {
+                        if (isMultiline() && !_event.isControlDown())
+                        {
+                            Char const lineBreak = '\n';
+                            insertTextAtCursor(&lineBreak, 1);
+                            break;
+                        }
+
                         if (!(m_editBoxFlags & U8(EditBoxFlags::DontDeselectOnTextInput)))
                             setSelected(false);
 
@@ -394,7 +425,8 @@ namespace Maze
             U32 codepoint = 0;
             it = TextHelper::DecodeUTF8ToUTF32(it, end, codepoint);
 
-            bool isControl = codepoint < 32 || (codepoint >= 127 && codepoint < 160);
+            bool isLineBreak = codepoint == '\n' && isMultiline();
+            bool isControl = !isLineBreak && (codepoint < 32 || (codepoint >= 127 && codepoint < 160));
             if (isControl || !utf8::internal::is_code_point_valid(codepoint))
                 continue;
 
@@ -466,6 +498,40 @@ namespace Maze
         setCursorPosition(pos);
     }
     
+    //////////////////////////////////////////
+    void EditBox2D::moveCursorRows(S32 _rowsDelta)
+    {
+        if (!m_textRenderer || _rowsDelta == 0)
+            return;
+
+        Size symbolIndex = TextHelper::GetSymbolIndexAtOffsetUTF8(m_textUtf8, m_cursorPosition);
+        Vec2F symbolPosition = m_textRenderer->getSymbolPosition(symbolIndex);
+        symbolPosition.y -= (F32)_rowsDelta * (F32)m_textRenderer->getFontSize();
+
+        Size targetSymbolIndex = m_textRenderer->getSymbolIndexAtPosition(symbolPosition);
+        setCursorPosition(TextHelper::GetOffsetOfSymbolIndexUTF8(m_textUtf8, targetSymbolIndex));
+    }
+
+    //////////////////////////////////////////
+    Size EditBox2D::findLineStart(Size _offset) const
+    {
+        Size offset = Math::Min(_offset, m_textUtf8.size());
+        while (offset > 0 && m_textUtf8[offset - 1] != '\n')
+            --offset;
+
+        return offset;
+    }
+
+    //////////////////////////////////////////
+    Size EditBox2D::findLineEnd(Size _offset) const
+    {
+        Size offset = Math::Min(_offset, m_textUtf8.size());
+        while (offset < m_textUtf8.size() && m_textUtf8[offset] != '\n')
+            ++offset;
+
+        return offset;
+    }
+
     //////////////////////////////////////////
     void EditBox2D::updateTextRenderer()
     {

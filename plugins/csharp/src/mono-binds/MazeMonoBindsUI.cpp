@@ -40,6 +40,7 @@
 #include "maze-ui/ecs/components/MazeUITweenTransitionTranslation.hpp"
 #include "maze-ui/ecs/components/MazeTextRenderer2D.hpp"
 #include "maze-ui/ecs/components/MazeEditBox2D.hpp"
+#include "maze-ui/ecs/components/MazeSystemTooltip2D.hpp"
 #include "maze-graphics/ecs/components/MazeAbstractTextRenderer2D.hpp"
 #include "maze-ui/ecs/components/MazeLayout2D.hpp"
 #include "maze-ui/ecs/components/MazeVerticalLayout2D.hpp"
@@ -189,6 +190,23 @@ namespace Maze
         _component->castRaw<TextRenderer2D>()->setColor(ColorU32(_color));
     }
 
+
+    //////////////////////////////////////////
+    inline MonoString* SystemTooltip2DGetText(Component* _component)
+    {
+        MAZE_MONO_BIND_VALIDATE_COMPONENT_RETURN_VALUE(SystemTooltip2D, nullptr);
+        return mono_string_new(mono_domain_get(), _component->castRaw<SystemTooltip2D>()->getText().c_str());
+    }
+
+    //////////////////////////////////////////
+    inline void SystemTooltip2DSetText(Component* _component, MonoString* _text)
+    {
+        MAZE_MONO_BIND_VALIDATE_COMPONENT(SystemTooltip2D);
+
+        Char* textUtf8 = mono_string_to_utf8(_text);
+        _component->castRaw<SystemTooltip2D>()->setText(textUtf8);
+        mono_free(textUtf8);
+    }
 
     //////////////////////////////////////////
     inline MonoString* EditBox2DGetText(Component* _component)
@@ -498,6 +516,10 @@ namespace Maze
         MAZE_UI_MONO_BIND_FUNC(TextRenderer2DCalculateRequiredSizeForText);
         MAZE_UI_MONO_BIND_FUNC(TextRenderer2DGetColor);
         MAZE_UI_MONO_BIND_FUNC(TextRenderer2DSetColor);
+
+        // SystemTooltip2D
+        MAZE_UI_MONO_BIND_FUNC(SystemTooltip2DGetText);
+        MAZE_UI_MONO_BIND_FUNC(SystemTooltip2DSetText);
 
         // EditBox2D
         MAZE_UI_MONO_BIND_FUNC(EditBox2DGetText);

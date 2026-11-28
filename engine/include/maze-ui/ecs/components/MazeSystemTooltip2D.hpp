@@ -32,6 +32,7 @@
 //////////////////////////////////////////
 #include "maze-ui/MazeUIHeader.hpp"
 #include "maze-core/ecs/MazeComponent.hpp"
+#include "maze-core/utils/MazeMultiDelegate.hpp"
 
 
 //////////////////////////////////////////
@@ -53,6 +54,7 @@ namespace Maze
     //////////////////////////////////////////
     class MAZE_UI_API SystemTooltip2D
         : public Component
+        , public MultiDelegateCallbackReceiver
     {
     public:
 
@@ -107,6 +109,12 @@ namespace Maze
         //////////////////////////////////////////
         virtual void processComponentRemoved() MAZE_OVERRIDE;
 
+
+        //////////////////////////////////////////
+        void notifyFocusChanged(bool _focused);
+
+        //////////////////////////////////////////
+        void unsubscribeElement();
 
         //////////////////////////////////////////
         void show();

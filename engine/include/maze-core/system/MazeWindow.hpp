@@ -113,6 +113,7 @@ namespace Maze
     public:
 
         Vec2U clientSize;
+        Vec2U minClientSize = Vec2U(0u, 0u);
         U32 bpp;
         WindowMode windowMode;
 

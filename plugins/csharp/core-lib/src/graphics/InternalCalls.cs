@@ -398,10 +398,13 @@ namespace Maze.Graphics
 
         #region RenderWindow
         [MethodImpl(MethodImplOptions.InternalCall)]
-        public extern static int CreateRenderWindow(ref Vec2U windowSize, string title);
+        public extern static int CreateRenderWindow(ref Vec2U windowSize, string title, bool resizable, ref Vec2U minSize);
 
         [MethodImpl(MethodImplOptions.InternalCall)]
         internal extern static void DestroyRenderWindow(int resourceId);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static bool RenderWindowGetFocused(int resourceId);
         #endregion
 
         #region EcsRenderScene

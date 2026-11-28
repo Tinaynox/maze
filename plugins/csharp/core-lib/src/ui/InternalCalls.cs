@@ -49,6 +49,14 @@ namespace Maze.UI
         internal extern static void TextRenderer2DSetColor(NativePtr nativeComponentPtr, uint color);
         #endregion
 
+        #region SystemTooltip2D
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static string SystemTooltip2DGetText(NativePtr nativeComponentPtr);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static void SystemTooltip2DSetText(NativePtr nativeComponentPtr, string text);
+        #endregion
+
         #region EditBox2D
         [MethodImpl(MethodImplOptions.InternalCall)]
         internal extern static string EditBox2DGetText(NativePtr nativeComponentPtr);
