@@ -349,6 +349,8 @@ namespace Maze
         String m_textUtf8;
         Size m_cursorPosition = 0;
 
+        Vec2F m_cursorTextAreaSize = Vec2F::c_zero;
+
         bool m_selected;
 
         U8 m_editBoxFlags = 0;

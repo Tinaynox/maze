@@ -31,6 +31,7 @@
 #include "maze-core/assets/MazeAssetUnitId.hpp"
 #include "maze-editor-tools/helpers/MazeGizmosHelper.hpp"
 #include "maze-editor-tools/managers/MazeSelectionManager.hpp"
+#include "maze-editor-tools/managers/MazeColorPickerManager.hpp"
 #include "maze-editor-tools/managers/MazeEditorToolsActionManager.hpp"
 #include "maze-editor-tools/editor-actions/MazeEditorActionActionsGroup.hpp"
 #include "maze-editor-tools/editor-actions/MazeEditorActionEntityAdd.hpp"
@@ -725,6 +726,57 @@ namespace Maze
 
 
     //////////////////////////////////////////
+    static S32 s_colorPickerSessionId = 0;
+    static U32 s_colorPickerSessionColor = 0u;
+    static U32 s_colorPickerSessionVersion = 0u;
+
+    //////////////////////////////////////////
+    S32 MAZE_PLUGIN_CSHARP_API ColorPickerOpen(U32 _color)
+    {
+        ColorPickerManager* colorPickerManager = ColorPickerManager::GetInstancePtr();
+        if (!colorPickerManager)
+            return 0;
+
+        S32 sessionId = ++s_colorPickerSessionId;
+        s_colorPickerSessionColor = _color;
+        s_colorPickerSessionVersion = 0u;
+
+        colorPickerManager->openColorPicker(
+            [sessionId](ColorU32 const& _pickedColor)
+            {
+                if (sessionId != s_colorPickerSessionId)
+                    return;
+
+                s_colorPickerSessionColor = _pickedColor.toRGBA_U8();
+                ++s_colorPickerSessionVersion;
+            },
+            ColorU32(_color));
+
+        return sessionId;
+    }
+
+    //////////////////////////////////////////
+    bool MAZE_PLUGIN_CSHARP_API ColorPickerGetSessionColor(S32 _sessionId, U32& _outColor, U32& _outVersion)
+    {
+        if (_sessionId == 0 || _sessionId != s_colorPickerSessionId)
+            return false;
+
+        _outColor = s_colorPickerSessionColor;
+        _outVersion = s_colorPickerSessionVersion;
+        return true;
+    }
+
+    //////////////////////////////////////////
+    bool MAZE_PLUGIN_CSHARP_API ColorPickerIsSessionActive(S32 _sessionId)
+    {
+        ColorPickerManager* colorPickerManager = ColorPickerManager::GetInstancePtr();
+        return colorPickerManager &&
+            _sessionId != 0 &&
+            _sessionId == s_colorPickerSessionId &&
+            colorPickerManager->isColorPickerWindowOpened();
+    }
+
+    //////////////////////////////////////////
     void MAZE_PLUGIN_CSHARP_API BindCppFunctionsEditorTools()
     {
         MAZE_EDITOR_TOOLS_MONO_BIND_FUNC_WITH_NAME(GizmosHelper::PushTransform, PushTransform);
@@ -767,6 +819,10 @@ namespace Maze
         MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(EditorUndo);
         MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(EditorRedo);
         MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(EditorGetUndoHistoryVersion);
+
+        MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(ColorPickerOpen);
+        MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(ColorPickerGetSessionColor);
+        MAZE_EDITOR_TOOLS_MONO_BIND_FUNC(ColorPickerIsSessionActive);
     }
 
 } // namespace Maze

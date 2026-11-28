@@ -291,5 +291,16 @@ namespace Maze.EditorTools
         [MethodImpl(MethodImplOptions.InternalCall)]
         internal extern static uint EditorGetUndoHistoryVersion();
         #endregion
+
+        #region ColorPicker
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static int ColorPickerOpen(uint color);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static bool ColorPickerGetSessionColor(int sessionId, out uint color, out uint version);
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal extern static bool ColorPickerIsSessionActive(int sessionId);
+        #endregion
     }
 }

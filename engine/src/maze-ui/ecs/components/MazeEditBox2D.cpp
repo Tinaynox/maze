@@ -116,6 +116,13 @@ namespace Maze
     //////////////////////////////////////////
     void EditBox2D::update(F32 _dt)
     {
+        if (m_cursorRenderer && m_textRenderer && m_textRenderer->getTransform())
+        {
+            Vec2F const& textAreaSize = m_textRenderer->getTransform()->getSize();
+            if (textAreaSize != m_cursorTextAreaSize)
+                updateCursorRendererPosition();
+        }
+
         if (isTextInputAvailable())
         {
             m_cursorBlinkTimer += Math::Min(_dt, 1.0f/20.0f);
@@ -550,6 +557,9 @@ namespace Maze
 
         if (!m_textRenderer)
             return;
+
+        if (m_textRenderer->getTransform())
+            m_cursorTextAreaSize = m_textRenderer->getTransform()->getSize();
 
         Size symbolIndex = TextHelper::GetSymbolIndexAtOffsetUTF8(m_textUtf8, m_cursorPosition);
         Vec2F cursorPosition = m_textRenderer->getSymbolPosition(symbolIndex);
