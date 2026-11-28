@@ -26,6 +26,7 @@
 //////////////////////////////////////////
 #include "MazeUIHeader.hpp"
 #include "maze-ui/managers/MazeUIManager.hpp"
+#include "maze-graphics/managers/MazeSpriteManager.hpp"
 #include "maze-graphics/MazeTexture2D.hpp"
 #include "maze-graphics/MazeSprite.hpp"
 #include "maze-graphics/helpers/MazeColorHelper.hpp"
@@ -1690,6 +1691,10 @@ namespace Maze
                 String name = String("DefaultUISprite_") + GetDefaultUISpriteName(spriteType);
                 m_defaultUISprites[(Size)spriteType]->setName(HashedString(name));
                 m_defaultUISprites[(Size)spriteType]->updateTextureCoords();
+
+                SpriteManagerPtr const& spriteManager = SpriteManager::GetCurrentInstance();
+                if (spriteManager && !spriteManager->getSpriteLibraryData(HashedCString(name.c_str())))
+                    spriteManager->addSpriteToLibrary(m_defaultUISprites[(Size)spriteType]);
             }
         }
     }
