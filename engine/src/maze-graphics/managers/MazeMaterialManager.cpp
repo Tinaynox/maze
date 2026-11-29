@@ -685,6 +685,10 @@ namespace Maze
                 material->setUniform(MAZE_HCS("u_fadeEndPixels"), 14.0f);
                 material->setUniform(MAZE_HCS("u_promoteStartPixels"), 16.0f);
                 material->setUniform(MAZE_HCS("u_promoteEndPixels"), 128.0f);
+                material->setUniform(MAZE_HCS("u_frameRect"), Vec4F(0.0f, 0.0f, 0.0f, 0.0f));
+                material->setUniform(MAZE_HCS("u_frameColor"), ColorF128(1.0f, 1.0f, 1.0f, 0.6f));
+                material->setUniform(MAZE_HCS("u_frameOutsideColor"), ColorF128(0.0f, 0.0f, 0.0f, 0.0f));
+                material->setUniform(MAZE_HCS("u_frameWidthPixels"), 1.0f);
                 break;
             }
             default:

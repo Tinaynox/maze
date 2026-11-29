@@ -59,6 +59,11 @@ namespace Maze
     // Class SceneMain
     //
     //////////////////////////////////////////
+    MAZE_USING_SHARED_PTR(SpriteRenderer2D);
+    MAZE_USING_SHARED_PTR(Transform2D);
+
+
+    //////////////////////////////////////////
     class SceneMain
         : public EcsRenderScene
     {
@@ -79,6 +84,12 @@ namespace Maze
         inline CanvasPtr const& getPrefabCanvas() const { return m_prefabCanvas; }
 
         //////////////////////////////////////////
+        inline Transform2DPtr const& getPrefabViewRoot() const { return m_prefabViewRoot; }
+
+        //////////////////////////////////////////
+        inline SpriteRenderer2DPtr const& getPrefabGridRenderer() const { return m_prefabGridRenderer; }
+
+        //////////////////////////////////////////
         void destroyAllEntities();
 
         //////////////////////////////////////////
@@ -97,6 +108,8 @@ namespace Maze
 
     protected:
         CanvasPtr m_prefabCanvas;
+        Transform2DPtr m_prefabViewRoot;
+        SpriteRenderer2DPtr m_prefabGridRenderer;
     };
 
 

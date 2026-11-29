@@ -93,6 +93,7 @@
 #include "maze-particles/managers/MazeParticlesManager.hpp"
 #include "managers/EditorManager.hpp"
 #include "managers/EditorPrefabManager.hpp"
+#include "scenes/SceneMain.hpp"
 #include "managers/EditorWorkspaceManager.hpp"
 #include "managers/EditorSceneManager.hpp"
 #include "helpers/EditorProjectHelper.hpp"
@@ -111,6 +112,57 @@ namespace Maze
         bool IsValidSceneMode()
         {
             return EditorManager::GetInstancePtr()->getSceneMode() != EditorSceneMode::None;
+        }
+
+        //////////////////////////////////////////
+        bool IsPrefab2DViewActive()
+        {
+            if (EditorManager::GetInstancePtr()->getSceneMode() != EditorSceneMode::Prefab)
+                return false;
+
+            EntityPtr const& prefabEntity = EditorPrefabManager::GetInstancePtr()->getPrefabEntity();
+            return prefabEntity && prefabEntity->getComponentRaw<Transform2D>() != nullptr;
+        }
+
+        //////////////////////////////////////////
+        bool IsPrefabEntityOrDescendant(Entity* _entity)
+        {
+            EntityPtr const& prefabEntity = EditorPrefabManager::GetInstancePtr()->getPrefabEntity();
+            if (!prefabEntity || !_entity)
+                return false;
+
+            if (Transform2D* transform2D = _entity->getComponentRaw<Transform2D>())
+            {
+                for (Transform2D* transform = transform2D; transform; transform = transform->getParent().get())
+                    if (transform->getEntityRaw() == prefabEntity.get())
+                        return true;
+
+                return false;
+            }
+
+            if (Transform3D* transform3D = _entity->getComponentRaw<Transform3D>())
+            {
+                for (Transform3D* transform = transform3D; transform; transform = transform->getParent().get())
+                    if (transform->getEntityRaw() == prefabEntity.get())
+                        return true;
+
+                return false;
+            }
+
+            return _entity == prefabEntity.get();
+        }
+
+        //////////////////////////////////////////
+        bool IsPrefabViewServiceEntity(Entity* _entity)
+        {
+            SceneMainPtr const& sceneMain = EditorManager::GetInstancePtr()->getSceneMain();
+            if (!sceneMain || !_entity)
+                return false;
+
+            return
+                (sceneMain->getPrefabCanvas() && sceneMain->getPrefabCanvas()->getEntityRaw() == _entity) ||
+                (sceneMain->getPrefabViewRoot() && sceneMain->getPrefabViewRoot()->getEntityRaw() == _entity) ||
+                (sceneMain->getPrefabGridRenderer() && sceneMain->getPrefabGridRenderer()->getEntityRaw() == _entity);
         }
 
         //////////////////////////////////////////

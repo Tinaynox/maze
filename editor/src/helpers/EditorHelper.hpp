@@ -69,6 +69,15 @@ namespace Maze
         bool IsValidSceneMode();
 
         //////////////////////////////////////////
+        bool IsPrefab2DViewActive();
+
+        //////////////////////////////////////////
+        bool IsPrefabEntityOrDescendant(Entity* _entity);
+
+        //////////////////////////////////////////
+        bool IsPrefabViewServiceEntity(Entity* _entity);
+
+        //////////////////////////////////////////
         EntityPtr CreateNewPrefab2D(
             Transform2DPtr const& _parent = nullptr,
             bool _select = true);

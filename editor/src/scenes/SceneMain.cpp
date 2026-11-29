@@ -34,6 +34,7 @@
 #include "maze-core/managers/MazeEntityManager.hpp"
 #include "maze-core/ecs/components/MazeName.hpp"
 #include "maze-core/ecs/components/MazeTransform2D.hpp"
+#include "maze-core/ecs/components/MazeSizePolicy2D.hpp"
 #include "maze-core/ecs/components/MazeTransform3D.hpp"
 #include "maze-core/math/MazeAnimationCurve.hpp"
 #include "maze-graphics/ecs/components/MazeCamera3D.hpp"
@@ -121,10 +122,28 @@ namespace Maze
             m_prefabCanvas->setViewport(EditorLayout::CalculateWorkViewport(EditorLayout::c_sceneViewport));
 
             CanvasScalerPtr canvasScaler = mainCanvasEntity->ensureComponent<CanvasScaler>();
-            canvasScaler->setScaleMode(CanvasScalerScaleMode::ScaleWithViewportSize);
-            canvasScaler->setScreenMatchMode(CanvasScalerScreenMatchMode::Expand);
-            //canvasScaler->setMatchWidthOrHeight(1.0f);
+            canvasScaler->setScaleMode(CanvasScalerScaleMode::ConstantPixelSize);
             canvasScaler->updateCanvasScale();
+
+            m_prefabGridRenderer = SpriteHelper::CreateSprite(
+                SpritePtr(),
+                m_prefabCanvas->getTransform()->getSize(),
+                Vec2F::c_zero,
+                MaterialManager::GetCurrentInstance()->getBuiltinMaterial(BuiltinMaterialType::GraphGrid),
+                m_prefabCanvas->getTransform(),
+                this,
+                Vec2F(0.5f, 0.5f),
+                Vec2F(0.5f, 0.5f));
+            m_prefabGridRenderer->getEntityRaw()->ensureComponent<SizePolicy2D>();
+            m_prefabGridRenderer->getTransform()->setZ(-1000000);
+
+            m_prefabViewRoot = SpriteHelper::CreateTransform2D(
+                Vec2F(800.0f, 600.0f),
+                Vec2F::c_zero,
+                m_prefabCanvas->getTransform(),
+                this,
+                Vec2F(0.5f, 0.5f),
+                Vec2F(0.5f, 0.5f));
         }
 
         return m_prefabCanvas;
@@ -136,9 +155,17 @@ namespace Maze
         if (!m_prefabCanvas)
             return;
 
+        if (m_prefabGridRenderer && m_prefabGridRenderer->getEntityRaw())
+            m_prefabGridRenderer->getEntityRaw()->removeFromEcsWorld();
+
+        if (m_prefabViewRoot && m_prefabViewRoot->getEntityRaw())
+            m_prefabViewRoot->getEntityRaw()->removeFromEcsWorld();
+
         if (m_prefabCanvas->getEntityRaw())
             m_prefabCanvas->getEntityRaw()->removeFromEcsWorld();
 
+        m_prefabGridRenderer.reset();
+        m_prefabViewRoot.reset();
         m_prefabCanvas.reset();
     }
 
@@ -152,6 +179,13 @@ namespace Maze
     //////////////////////////////////////////
     void SceneMain::destroyAllEntitiesExcept(EntityPtr const& _value)
     {
+        if (_value && m_prefabViewRoot)
+        {
+            Transform2D* transform = _value->getComponentRaw<Transform2D>();
+            if (transform && transform->getParent() == m_prefabViewRoot)
+                transform->setParent(Transform2DPtr());
+        }
+
         EcsRenderScene::destroyAllEntitiesExcept(_value);
         if (m_prefabCanvas && _value != m_prefabCanvas->getEntity())
             destroyPrefabCanvas();

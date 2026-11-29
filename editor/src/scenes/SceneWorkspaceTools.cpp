@@ -86,6 +86,7 @@
 #include "Editor.hpp"
 #include "layout/EditorLayout.hpp"
 #include "ecs/components/EditorMainCanvasController.hpp"
+#include "helpers/EditorHelper.hpp"
 
 
 //////////////////////////////////////////
@@ -207,7 +208,7 @@ namespace Maze
         Vec2F32 cursorPositionRWS = InputManager::GetInstancePtr()->getCursorPosition(0);
         Vec2F32 cursorPosition = EditorLayout::ConvertRenderWindowCoordsToWorkspaceViewport(cursorPositionRWS);
 
-        if (m_camera3D && getViewportAABB2D().contains(cursorPosition) && !EditBox2D::IsTextInputActive())
+        if (m_camera3D && getViewportAABB2D().contains(cursorPosition) && !EditBox2D::IsTextInputActive() && !EditorHelper::IsPrefab2DViewActive())
         {
             Vec3F32 cameraForwardDirection = m_camera3D->getTransform()->getLocalRotation() * Vec3F32::c_unitZ;
             Vec3F32 cameraRightDirection = m_camera3D->getTransform()->getLocalRotation() * Vec3F32::c_unitX;
@@ -292,6 +293,13 @@ namespace Maze
     {
         if (!Editor::GetInstancePtr()->getMainRenderWindow()->getFocused())
             return;
+
+        if (EditorHelper::IsPrefab2DViewActive())
+        {
+            m_cursorDrag = false;
+            m_cursorPan = false;
+            return;
+        }
 
         switch (_data.type)
         {
@@ -384,20 +392,6 @@ namespace Maze
                         Vec3F32 cameraForwardDirection = m_camera3D->getTransform()->getLocalRotation() * Vec3F32::c_unitZ;
                         F32 zoomSpeed = 0.005f;
                         m_camera3DTargetPosition += cameraForwardDirection * (F32)_data.z * zoomSpeed;
-                    }
-
-                    SceneMainPtr const& sceneMain = EditorManager::GetInstancePtr()->getSceneMain();
-                    if (sceneMain)
-                    {
-                        CanvasPtr const& prefabCanvas = sceneMain->getPrefabCanvas();
-                        if (prefabCanvas)
-                        {
-                            CanvasScaler* prefabCanvasScaler = prefabCanvas->getEntityRaw()->getComponentRaw<CanvasScaler>();
-                            Vec2F refResolution = prefabCanvasScaler->getReferenceResolution();
-                            refResolution -= (F32)_data.z * 0.25f;
-                            if (refResolution.y > 0.0f)
-                                prefabCanvasScaler->setReferenceResolution(refResolution);
-                        }
                     }
                 }
 

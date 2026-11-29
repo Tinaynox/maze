@@ -52,6 +52,7 @@
 #include "maze-ui/ecs/components/MazeUITweenTransitionAlpha.hpp"
 #include "maze-ui/ecs/components/MazeUITweenTransitionScale.hpp"
 #include "editor/EditorSceneModeController.hpp"
+#include "editor/scene-mode-prefab/EditorPrefab2DViewController.hpp"
 
 
 //////////////////////////////////////////
@@ -149,6 +150,8 @@ namespace Maze
         HorizontalLayout2DPtr m_topBarRightLayout;
 
         ClickButton2DPtr m_saveButton;
+
+        EditorPrefab2DViewControllerPtr m_prefab2DViewController;
     };
 
 

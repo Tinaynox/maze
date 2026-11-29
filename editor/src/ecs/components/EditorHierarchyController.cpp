@@ -475,6 +475,10 @@ namespace Maze
             return nullptr;
         }
 
+        if (m_hierarchyMode == EditorHierarchyMode::Prefab &&
+            _entity == EditorPrefabManager::GetInstancePtr()->getPrefabEntity())
+            parentId = c_invalidEntityId;
+
         HierarchyLinePtr parentLine;
         if (parentId)
         {
@@ -998,6 +1002,9 @@ namespace Maze
                 _entity->getEcsScene()->getClassUID() != ClassInfo<ScenePlaytest>::UID() &&
                 _entity->getEcsScene()->getClassUID() != ClassInfo<ScenePlaytestPlayer>::UID()))
                 return;
+
+            if (EditorHelper::IsPrefabViewServiceEntity(_entity.get()))
+                return;
         }
 
         addEntity(_entity);
@@ -1115,6 +1122,14 @@ namespace Maze
             return;
 
         EntityPtr const& entity = m_world->getEntity(_entityId);
+
+        if (m_hierarchyMode == EditorHierarchyMode::Prefab &&
+            entity == EditorPrefabManager::GetInstancePtr()->getPrefabEntity())
+        {
+            entityIt->second->getTransform()->setParent(m_hierarchyMainLayoutEntity);
+            entityIt->second->setIndent(0);
+            return;
+        }
 
         if (_newParentEntityId == c_invalidEntityId && entity->getEcsScene())
         {

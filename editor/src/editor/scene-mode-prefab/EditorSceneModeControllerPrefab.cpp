@@ -237,6 +237,8 @@ namespace Maze
         SettingsManager::GetInstancePtr()->getSettingsRaw<EditorSceneSettings>()->getPrefabDebugGridEnabledChangedEvent().subscribe(
             this, &EditorSceneModeControllerPrefab::notifyDebugGridEnabledChanged);
 
+        m_prefab2DViewController = EditorPrefab2DViewController::Create(m_topBarLeftLayout->getTransform());
+
 
         m_topBarRightLayout = UIHelper::CreateHorizontalLayout(
             HorizontalAlignment2D::Right,
@@ -303,6 +305,8 @@ namespace Maze
     //////////////////////////////////////////
     void EditorSceneModeControllerPrefab::shutdown()
     {
+        m_prefab2DViewController.reset();
+
         if (m_canvasNode)
         {
             m_canvasNode->getEntityRaw()->removeFromEcsWorld();
@@ -422,12 +426,14 @@ namespace Maze
         SceneMainPtr const& sceneMain = EditorManager::GetInstancePtr()->getSceneMain();
         if (sceneMain)
         {
-            CanvasPtr const& prefabCanvas = sceneMain->ensurePrefabCanvas();
-            CanvasScaler* prefabCanvasScaler = prefabCanvas->getEntityRaw()->getComponentRaw<CanvasScaler>();
-            if (prefabCanvasScaler)
-                prefabCanvasScaler->setReferenceResolution(transform->getSize());
+            sceneMain->ensurePrefabCanvas();
 
-            transform->setParent(prefabCanvas->getTransform());
+            Transform2DPtr const& viewRoot = sceneMain->getPrefabViewRoot();
+            viewRoot->setSize(transform->getSize());
+            transform->setParent(viewRoot);
+
+            if (m_prefab2DViewController)
+                m_prefab2DViewController->notifyPrefabAttached();
         }
     }
 

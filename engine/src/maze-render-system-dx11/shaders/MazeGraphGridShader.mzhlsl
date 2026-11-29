@@ -61,6 +61,9 @@ R"(
     float4 u_majorLineColor;
     float4 u_superLineColor;
     float4 u_axisLineColor;
+    float4 u_frameRect;
+    float4 u_frameColor;
+    float4 u_frameOutsideColor;
     float u_minorSpacing;
     float u_levelSpacingFactor;
     float u_lineWidthPixels;
@@ -69,6 +72,7 @@ R"(
     float u_fadeEndPixels;
     float u_promoteStartPixels;
     float u_promoteEndPixels;
+    float u_frameWidthPixels;
 
     //////////////////////////////////////////
     struct PSInput
@@ -100,6 +104,15 @@ R"(
     }
 
     //////////////////////////////////////////
+    float FrameDistancePixels(float2 graphPos, float2 pixelSize)
+    {
+        float2 halfSize = u_frameRect.zw * 0.5;
+        float2 q = abs(graphPos - (u_frameRect.xy + halfSize)) - halfSize;
+        float distanceToFrame = length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0);
+        return distanceToFrame / max(max(pixelSize.x, pixelSize.y), 1e-6);
+    }
+
+    //////////////////////////////////////////
     float4 BlendOver(float4 dst, float3 color, float alpha)
     {
         return float4(color * alpha + dst.rgb * (1.0 - alpha), alpha + dst.a * (1.0 - alpha));
@@ -121,11 +134,19 @@ R"(
         float superCoverage = GridLevelCoverage(graphPos, pixelSize, superSpacing, u_superLineColor.a);
         float axisCoverage = LineCoverage(abs(graphPos), pixelSize, u_axisWidthPixels);
 
+        float frameEnabled = step(1e-6, u_frameRect.z) * step(1e-6, u_frameRect.w);
+        float frameDistancePixels = FrameDistancePixels(graphPos, pixelSize);
+        float frameOutside = smoothstep(-0.5, 0.5, frameDistancePixels) * frameEnabled;
+        float frameHalfWidth = u_frameWidthPixels * 0.5;
+        float frameCoverage = (1.0 - smoothstep(frameHalfWidth - 0.5, frameHalfWidth + 0.5, abs(frameDistancePixels))) * frameEnabled;
+
         float4 premultiplied = float4(0.0, 0.0, 0.0, 0.0);
+        premultiplied = BlendOver(premultiplied, u_frameOutsideColor.rgb, frameOutside * u_frameOutsideColor.a);
         premultiplied = BlendOver(premultiplied, u_minorLineColor.rgb, minorCoverage);
         premultiplied = BlendOver(premultiplied, u_majorLineColor.rgb, majorCoverage);
         premultiplied = BlendOver(premultiplied, u_superLineColor.rgb, superCoverage);
         premultiplied = BlendOver(premultiplied, u_axisLineColor.rgb, axisCoverage * u_axisLineColor.a);
+        premultiplied = BlendOver(premultiplied, u_frameColor.rgb, frameCoverage * u_frameColor.a);
 
         float alpha = premultiplied.a * In.v_color.a;
         float3 color = premultiplied.a > 1e-5 ? premultiplied.rgb / premultiplied.a : float3(0.0, 0.0, 0.0);
