@@ -654,6 +654,39 @@ namespace Maze
                 material->setUniform(MAZE_HCS("u_outlineColor"), ColorF128(1.0f, 0.65f, 0.0f, 1.0f));
                 break;
             }
+            case BuiltinMaterialType::GraphGrid:
+            {
+                material = Material::Create(m_renderSystemRaw);
+                RenderPassPtr renderPass = material->createRenderPass();
+
+                ShaderPtr shader = m_renderSystemRaw->getShaderManager()->ensureBuiltinShader(BuiltinShaderType::GraphGrid)->createCopy();
+                shader->addLocalFeature("MAZE_COLOR_STREAM", "(1)");
+                shader->addLocalFeature("MAZE_UV0_STREAM", "(1)");
+                shader->recompile();
+
+                renderPass->setShader(shader);
+                renderPass->setBlendSrcFactor(BlendFactor::SrcAlpha);
+                renderPass->setBlendDestFactor(BlendFactor::OneMinusSrcAlpha);
+                renderPass->setDepthWriteEnabled(false);
+                renderPass->setDepthTestCompareFunction(CompareFunction::Disabled);
+                renderPass->setCullMode(CullMode::Off);
+                renderPass->setRenderQueueIndex((U8)RenderQueueIndex::Transparent);
+
+                material->setUniform(MAZE_HCS("u_graphRect"), Vec4F(0.0f, 0.0f, 1600.0f, 900.0f));
+                material->setUniform(MAZE_HCS("u_minorLineColor"), ColorF128(1.0f, 1.0f, 1.0f, 0.07f));
+                material->setUniform(MAZE_HCS("u_majorLineColor"), ColorF128(1.0f, 1.0f, 1.0f, 0.18f));
+                material->setUniform(MAZE_HCS("u_superLineColor"), ColorF128(1.0f, 1.0f, 1.0f, 0.28f));
+                material->setUniform(MAZE_HCS("u_axisLineColor"), ColorF128(1.0f, 0.75f, 0.35f, 0.35f));
+                material->setUniform(MAZE_HCS("u_minorSpacing"), 16.0f);
+                material->setUniform(MAZE_HCS("u_levelSpacingFactor"), 8.0f);
+                material->setUniform(MAZE_HCS("u_lineWidthPixels"), 1.0f);
+                material->setUniform(MAZE_HCS("u_axisWidthPixels"), 1.5f);
+                material->setUniform(MAZE_HCS("u_fadeStartPixels"), 5.0f);
+                material->setUniform(MAZE_HCS("u_fadeEndPixels"), 14.0f);
+                material->setUniform(MAZE_HCS("u_promoteStartPixels"), 16.0f);
+                material->setUniform(MAZE_HCS("u_promoteEndPixels"), 128.0f);
+                break;
+            }
             default:
             {
                 MAZE_NOT_IMPLEMENTED;

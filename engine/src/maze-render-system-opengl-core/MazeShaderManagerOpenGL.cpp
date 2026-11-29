@@ -209,6 +209,10 @@ namespace Maze
                 shaderSource =
 #include "shaders/MazeOutlineShader.mzglsl"
                     ; break;
+            case BuiltinShaderType::GraphGrid:
+                shaderSource =
+#include "shaders/MazeGraphGridShader.mzglsl"
+                    ; break;
             default:
             {
                 MAZE_NOT_IMPLEMENTED;

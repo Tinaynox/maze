@@ -1,0 +1,134 @@
+R"(
+    //////////////////////////////////////////
+    #type vertex
+
+    //////////////////////////////////////////
+    struct VSInput
+    {
+        float3 a_position : POSITION;
+        float2 a_texCoords0 : TEXCOORD0;
+        float4 a_color : COLOR;
+        uint instanceId : SV_InstanceID;
+    };
+
+    //////////////////////////////////////////
+    struct VSOutput
+    {
+        float4 positionCS : SV_Position;
+        float2 v_uv0 : TEXCOORD0;
+        float4 v_color : COLOR0;
+        float v_clipDistance0 : SV_ClipDistance;
+    };
+
+    //////////////////////////////////////////
+    VSOutput main(VSInput In)
+    {
+        VSOutput Out;
+
+        int instanceId = (int)In.instanceId;
+
+        float4x4 modelMatrix = GetModelMatrix(instanceId);
+        float4x4 viewMatrix = GetViewMatrix();
+
+        float4 positionWS = mul(modelMatrix, float4(In.a_position, 1.0));
+        Out.v_clipDistance0 = dot(positionWS, u_clipDistance0);
+        float4 positionCS = mul(u_projectionMatrix, mul(viewMatrix, positionWS));
+
+        Out.v_uv0 = In.a_texCoords0;
+        Out.v_color = In.a_color;
+
+    #if (MAZE_COLOR_STREAM)
+        Out.v_color *= GetColorStream(instanceId);
+    #endif
+
+    #if (MAZE_UV0_STREAM)
+        float4 uv0Stream = GetUV0Stream(instanceId);
+        Out.v_uv0 = float2(
+            lerp(uv0Stream.x, uv0Stream.z, Out.v_uv0.x),
+            lerp(uv0Stream.y, uv0Stream.w, Out.v_uv0.y));
+    #endif
+
+        Out.positionCS = MazeFinalizePositionCS(positionCS);
+        return Out;
+    }
+
+    //////////////////////////////////////////
+    #type fragment
+
+    //////////////////////////////////////////
+    float4 u_graphRect;
+    float4 u_minorLineColor;
+    float4 u_majorLineColor;
+    float4 u_superLineColor;
+    float4 u_axisLineColor;
+    float u_minorSpacing;
+    float u_levelSpacingFactor;
+    float u_lineWidthPixels;
+    float u_axisWidthPixels;
+    float u_fadeStartPixels;
+    float u_fadeEndPixels;
+    float u_promoteStartPixels;
+    float u_promoteEndPixels;
+
+    //////////////////////////////////////////
+    struct PSInput
+    {
+        float4 positionCS : SV_Position;
+        float2 v_uv0 : TEXCOORD0;
+        float4 v_color : COLOR0;
+        float v_clipDistance0 : SV_ClipDistance;
+    };
+
+    //////////////////////////////////////////
+    float LineCoverage(float2 distanceToLine, float2 pixelSize, float widthPixels)
+    {
+        float2 distancePixels = distanceToLine / max(pixelSize, float2(1e-6, 1e-6));
+        float halfWidth = widthPixels * 0.5;
+        float2 coverage = 1.0 - smoothstep(float2(halfWidth - 0.5, halfWidth - 0.5), float2(halfWidth + 0.5, halfWidth + 0.5), distancePixels);
+        return max(coverage.x, coverage.y);
+    }
+
+    //////////////////////////////////////////
+    float GridLevelCoverage(float2 graphPos, float2 pixelSize, float spacing, float levelAlpha)
+    {
+        float2 distanceToLine = abs(frac(graphPos / spacing + 0.5) - 0.5) * spacing;
+        float spacingPixels = spacing / max(max(pixelSize.x, pixelSize.y), 1e-6);
+        float fade = smoothstep(u_fadeStartPixels, u_fadeEndPixels, spacingPixels);
+        float promotion = smoothstep(u_promoteStartPixels, u_promoteEndPixels, spacingPixels);
+        float alpha = lerp(u_minorLineColor.a, levelAlpha, promotion);
+        return LineCoverage(distanceToLine, pixelSize, u_lineWidthPixels) * fade * alpha;
+    }
+
+    //////////////////////////////////////////
+    float4 BlendOver(float4 dst, float3 color, float alpha)
+    {
+        return float4(color * alpha + dst.rgb * (1.0 - alpha), alpha + dst.a * (1.0 - alpha));
+    }
+
+    //////////////////////////////////////////
+    float4 main(PSInput In) : SV_Target
+    {
+        float2 graphPos = u_graphRect.xy + In.v_uv0 * u_graphRect.zw;
+        float2 pixelSize = fwidth(graphPos);
+
+        float levelFactor = max(u_levelSpacingFactor, 2.0);
+        float minorSpacing = max(u_minorSpacing, 1e-3);
+        float majorSpacing = minorSpacing * levelFactor;
+        float superSpacing = majorSpacing * levelFactor;
+
+        float minorCoverage = GridLevelCoverage(graphPos, pixelSize, minorSpacing, u_minorLineColor.a);
+        float majorCoverage = GridLevelCoverage(graphPos, pixelSize, majorSpacing, u_majorLineColor.a);
+        float superCoverage = GridLevelCoverage(graphPos, pixelSize, superSpacing, u_superLineColor.a);
+        float axisCoverage = LineCoverage(abs(graphPos), pixelSize, u_axisWidthPixels);
+
+        float4 premultiplied = float4(0.0, 0.0, 0.0, 0.0);
+        premultiplied = BlendOver(premultiplied, u_minorLineColor.rgb, minorCoverage);
+        premultiplied = BlendOver(premultiplied, u_majorLineColor.rgb, majorCoverage);
+        premultiplied = BlendOver(premultiplied, u_superLineColor.rgb, superCoverage);
+        premultiplied = BlendOver(premultiplied, u_axisLineColor.rgb, axisCoverage * u_axisLineColor.a);
+
+        float alpha = premultiplied.a * In.v_color.a;
+        float3 color = premultiplied.a > 1e-5 ? premultiplied.rgb / premultiplied.a : float3(0.0, 0.0, 0.0);
+        return float4(color * In.v_color.rgb, alpha);
+    }
+)"

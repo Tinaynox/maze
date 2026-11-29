@@ -57,7 +57,7 @@ namespace Maze
     // Enum BuiltinShaderType
     //
     //////////////////////////////////////////
-    MAZE_DECLARE_ENUMCLASS_18_API(MAZE_GRAPHICS_API, BuiltinShaderType,
+    MAZE_DECLARE_ENUMCLASS_19_API(MAZE_GRAPHICS_API, BuiltinShaderType,
         Error,
         UV,
         Normal,
@@ -75,7 +75,8 @@ namespace Maze
         MeshPreview,
         Font,
         ShadowCaster,
-        Outline);
+        Outline,
+        GraphGrid);
 
 
     //////////////////////////////////////////
