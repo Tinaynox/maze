@@ -269,7 +269,7 @@ namespace Maze
 
     //////////////////////////////////////////
     COMPONENT_SYSTEM_EVENT_HANDLER(SystemTooltip2DUpdate,
-        MAZE_ECS_TAGS(MAZE_HS("default")),
+        {},
         {},
         UpdateEvent const& _event,
         Entity* _entity,
