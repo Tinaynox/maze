@@ -298,6 +298,33 @@ namespace Maze
                 // View position
                 renderTarget->setViewPosition(canvasCameraPosition);
 
+                bool spriteTextureBound = false;
+                ResourceId boundSpriteTextureId = c_invalidResourceId;
+
+                auto selectRenderPass =
+                    [&](RenderPass* _renderPass, bool _bindTextures)
+                    {
+                        RenderPass const* prevRenderPass = renderQueue->getCurrentRenderPass();
+                        renderQueue->addSelectRenderPassCommand(_renderPass, _bindTextures);
+                        if (renderQueue->getCurrentRenderPass() != prevRenderPass)
+                            spriteTextureBound = false;
+                    };
+
+                auto selectSpriteRenderPass =
+                    [&](RenderPass* _renderPass, ResourceId _texture2DId, Texture2D const* _spriteTexture)
+                    {
+                        selectRenderPass(_renderPass, false);
+
+                        if (spriteTextureBound && boundSpriteTextureId == _texture2DId)
+                            return;
+
+                        renderQueue->addSetShaderUniformCommandTexture2D(MAZE_HCS("u_baseMap"), _texture2DId);
+                        renderQueue->addSetShaderUniformCommand(MAZE_HCS("u_baseMapTexelSize"), _spriteTexture->getInvSize());
+                        renderQueue->addBindTexturesCommand();
+
+                        spriteTextureBound = true;
+                        boundSpriteTextureId = _texture2DId;
+                    };
 
                 for (auto const& commandData : canvasRenderData.commands)
                 {
@@ -308,7 +335,7 @@ namespace Maze
                             DrawCanvasMeshRenderer(_renderTarget, renderQueue, commandData.meshRenderer, commandData.transform,
                                 [&](RenderPass* _renderPass)
                                 {
-                                    renderQueue->addSelectRenderPassCommand(_renderPass, true);
+                                    selectRenderPass(_renderPass, true);
                                 });
                             break;
                         }
@@ -318,7 +345,7 @@ namespace Maze
                             DrawCanvasMeshRendererInstanced(_renderTarget, renderQueue, commandData.meshRendererInstanced,
                                 [&](RenderPass* _renderPass)
                                 {
-                                    renderQueue->addSelectRenderPassCommand(_renderPass, true);
+                                    selectRenderPass(_renderPass, true);
                                 });
                             break;
                         }
@@ -335,24 +362,7 @@ namespace Maze
                                 DrawCanvasMeshRenderer(_renderTarget, renderQueue, commandData.meshRenderer, commandData.transform,
                                     [&](RenderPass* _renderPass)
                                     {
-                                        // #TODO
-                                        //bool isSpriteTextureSet = false;
-                                        //if (renderQueue->getCurrentRenderPass())
-                                        //{
-                                        //    ShaderUniformPtr const& shaderUniform = renderQueue->getCurrentRenderPass()->getShader()->ensureUniform(MAZE_HCS("u_baseMap"));
-                                        //    if (shaderUniform)
-                                        //        isSpriteTextureSet = spriteTexture != shaderUniform->getTexture().get();
-                                        //}
-
-                                        renderQueue->addSelectRenderPassCommand(_renderPass, false);
-
-                                        // if (!isSpriteTextureSet)
-                                        {
-                                            renderQueue->addSetShaderUniformCommandTexture2D(MAZE_HCS("u_baseMap"), texture2DId);
-                                            renderQueue->addSetShaderUniformCommand(MAZE_HCS("u_baseMapTexelSize"), spriteTexture->getInvSize());
-                                        }
-
-                                        renderQueue->addBindTexturesCommand();
+                                        selectSpriteRenderPass(_renderPass, texture2DId, spriteTexture);
                                     });
                             }
                             break;
@@ -364,30 +374,13 @@ namespace Maze
                             Texture2D const* spriteTexture = Texture2D::GetResourceFast(texture2DId);
                             if (!spriteTexture)
                                 spriteTexture = TextureManager::GetCurrentInstancePtr()->getBuiltinTexture2D(BuiltinTexture2DType::Error).get();
+
                             if (spriteTexture)
                             {
-
                                 DrawCanvasMeshRendererInstanced(_renderTarget, renderQueue, commandData.meshRendererInstanced,
                                     [&](RenderPass* _renderPass)
                                     {
-                                        // #TODO
-                                        //bool isSpriteTextureSet = false;
-                                        //if (renderQueue->getCurrentRenderPass())
-                                        //{
-                                        //    ShaderUniformPtr const& shaderUniform = renderQueue->getCurrentRenderPass()->getShader()->ensureUniform(MAZE_HCS("u_baseMap"));
-                                        //    if (shaderUniform)
-                                        //        isSpriteTextureSet = spriteTexture != shaderUniform->getTexture().get();
-                                        //}
-
-                                        renderQueue->addSelectRenderPassCommand(_renderPass, false);
-
-                                        // if (!isSpriteTextureSet)
-                                        {
-                                            renderQueue->addSetShaderUniformCommandTexture2D(MAZE_HCS("u_baseMap"), texture2DId);
-                                            renderQueue->addSetShaderUniformCommand(MAZE_HCS("u_baseMapTexelSize"), spriteTexture->getInvSize());
-                                        }
-
-                                        renderQueue->addBindTexturesCommand();
+                                        selectSpriteRenderPass(_renderPass, texture2DId, spriteTexture);
                                     });
                             }
                             break;
