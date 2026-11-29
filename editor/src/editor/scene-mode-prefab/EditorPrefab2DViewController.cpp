@@ -269,6 +269,14 @@ namespace Maze
         if (!isViewActive())
             return;
 
+        Vec2F designMin;
+        Vec2F designMax;
+        if (calculatePrefabRootDesignBounds(true, designMin, designMax))
+        {
+            frameDesignRect(designMin, designMax, _animated);
+            return;
+        }
+
         Vec2F halfDesignSize = EditorManager::GetInstancePtr()->getSceneMain()->getPrefabViewRoot()->getSize() * 0.5f;
         frameDesignRect(-halfDesignSize, halfDesignSize, _animated);
     }
@@ -291,39 +299,76 @@ namespace Maze
     bool EditorPrefab2DViewController::calculateSelectionDesignBounds(Vec2F& _outMin, Vec2F& _outMax) const
     {
         bool hasBounds = false;
-        Vec2F canvasCenter = getCanvasSize() * 0.5f;
 
         for (EntityPtr const& entity : SelectionManager::GetInstancePtr()->getSelectedEntities())
         {
             if (!entity || !EditorHelper::IsPrefabEntityOrDescendant(entity.get()))
                 continue;
 
-            Transform2D* transform = entity->getComponentRaw<Transform2D>();
-            if (!transform)
-                continue;
-
-            Vec2F corners[4];
-            transform->calculateWorldCorners(corners);
-            for (Vec2F const& corner : corners)
-            {
-                Vec2F designPosition = (corner - canvasCenter - m_pan) / m_zoom;
-                if (!hasBounds)
-                {
-                    _outMin = designPosition;
-                    _outMax = designPosition;
-                    hasBounds = true;
-                }
-                else
-                {
-                    _outMin.x = Math::Min(_outMin.x, designPosition.x);
-                    _outMin.y = Math::Min(_outMin.y, designPosition.y);
-                    _outMax.x = Math::Max(_outMax.x, designPosition.x);
-                    _outMax.y = Math::Max(_outMax.y, designPosition.y);
-                }
-            }
+            if (Transform2D* transform = entity->getComponentRaw<Transform2D>())
+                accumulateDesignBounds(transform, false, hasBounds, _outMin, _outMax);
         }
 
         return hasBounds;
+    }
+
+    //////////////////////////////////////////
+    bool EditorPrefab2DViewController::calculatePrefabRootDesignBounds(
+        bool _includeChildren,
+        Vec2F& _outMin,
+        Vec2F& _outMax) const
+    {
+        EntityPtr const& prefabEntity = EditorPrefabManager::GetInstancePtr()->getPrefabEntity();
+        Transform2D* prefabTransform = prefabEntity ? prefabEntity->getComponentRaw<Transform2D>() : nullptr;
+        if (!prefabTransform)
+            return false;
+
+        bool hasBounds = false;
+        accumulateDesignBounds(prefabTransform, _includeChildren, hasBounds, _outMin, _outMax);
+        return hasBounds;
+    }
+
+    //////////////////////////////////////////
+    void EditorPrefab2DViewController::accumulateDesignBounds(
+        Transform2D* _transform,
+        bool _includeChildren,
+        bool& _hasBounds,
+        Vec2F& _outMin,
+        Vec2F& _outMax) const
+    {
+        Entity* entity = _transform->getEntityRaw();
+        if (!entity || !entity->getActiveSelf())
+            return;
+
+        Transform2DPtr const& viewRoot = EditorManager::GetInstancePtr()->getSceneMain()->getPrefabViewRoot();
+        TMat worldToViewRoot = viewRoot->getWorldTransform().inversed();
+        Vec2F halfDesignSize = viewRoot->getSize() * 0.5f;
+
+        Vec2F corners[4];
+        _transform->calculateWorldCorners(corners);
+        for (Vec2F const& corner : corners)
+        {
+            Vec2F designPosition = worldToViewRoot.transform(corner) - halfDesignSize;
+            if (!_hasBounds)
+            {
+                _outMin = designPosition;
+                _outMax = designPosition;
+                _hasBounds = true;
+            }
+            else
+            {
+                _outMin.x = Math::Min(_outMin.x, designPosition.x);
+                _outMin.y = Math::Min(_outMin.y, designPosition.y);
+                _outMax.x = Math::Max(_outMax.x, designPosition.x);
+                _outMax.y = Math::Max(_outMax.y, designPosition.y);
+            }
+        }
+
+        if (!_includeChildren)
+            return;
+
+        for (Transform2D* child : _transform->getChildren())
+            accumulateDesignBounds(child, true, _hasBounds, _outMin, _outMax);
     }
 
     //////////////////////////////////////////
@@ -609,8 +654,13 @@ namespace Maze
             m_gridMaterial->setUniform(MAZE_HCS("u_graphRect"), graphRect);
         }
 
-        Vec2F frameOrigin = -designSize * 0.5f - rootAnchorOffset;
-        Vec4F frameRect(frameOrigin.x, frameOrigin.y, designSize.x, designSize.y);
+        Vec2F rootDesignMin = -designSize * 0.5f;
+        Vec2F rootDesignMax = designSize * 0.5f;
+        calculatePrefabRootDesignBounds(false, rootDesignMin, rootDesignMax);
+
+        Vec2F frameOrigin = rootDesignMin - rootAnchorOffset;
+        Vec2F frameSize = rootDesignMax - rootDesignMin;
+        Vec4F frameRect(frameOrigin.x, frameOrigin.y, frameSize.x, frameSize.y);
         if (frameRect != m_appliedFrameRect)
         {
             m_appliedFrameRect = frameRect;

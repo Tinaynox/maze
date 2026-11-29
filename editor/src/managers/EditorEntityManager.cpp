@@ -33,6 +33,9 @@
 #include "maze-graphics/ecs/components/MazeGraphicsEventRetranslator.hpp"
 #include "maze-graphics/MazeRenderWindow.hpp"
 #include "maze-ui/ecs/components/MazeInputSystem2D.hpp"
+#include "scenes/SceneWorkspace.hpp"
+#include "maze-graphics/ecs/components/MazeCanvas.hpp"
+#include "maze-core/ecs/MazeEcsScene.hpp"
 #include "maze-editor-tools/ecs/components/MazeGizmosController.hpp"
 #include "maze-core/ecs/MazeComponentSystemHolder.hpp"
 #include "maze-core/ecs/components/MazeStaticName.hpp"
@@ -110,6 +113,12 @@ namespace Maze
 
                 return _coords;
             });
+            m_inputSystem2D->setCanvasInputFilter(
+                [](Canvas* _canvas)
+                {
+                    EcsScene* scene = _canvas->getEntityRaw() ? _canvas->getEntityRaw()->getEcsScene() : nullptr;
+                    return !scene || scene->getClassUID() != ClassInfo<SceneWorkspace>::UID();
+                });
         }
 
         // Event retranslators

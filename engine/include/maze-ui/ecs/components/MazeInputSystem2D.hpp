@@ -142,6 +142,9 @@ namespace Maze
         //////////////////////////////////////////
         static inline Vec2F DefaultCoordsConverter(Window* _window, Vec2F const& _coords) { return _coords; }
 
+        //////////////////////////////////////////
+        static inline bool DefaultCanvasInputFilter(Canvas* _canvas) { return true; }
+
     public:
 
         //////////////////////////////////////////
@@ -157,6 +160,13 @@ namespace Maze
 
         //////////////////////////////////////////
         inline void setCoordsConverter(std::function<Vec2F(Window*, Vec2F const&)> const& _coordsConverter) { m_coordsConverter = _coordsConverter; }
+
+        //////////////////////////////////////////
+        inline void setCanvasInputFilter(std::function<bool(Canvas*)> const& _canvasInputFilter)
+        {
+            m_canvasInputFilter = _canvasInputFilter;
+            m_sortedCanvasDataDirty = true;
+        }
 
         //////////////////////////////////////////
         bool traceElement(
@@ -285,6 +295,7 @@ namespace Maze
         Vector<CanvasData> m_sortedCanvasData;
 
         std::function<Vec2F(Window*, Vec2F const&)> m_coordsConverter = DefaultCoordsConverter;
+        std::function<bool(Canvas*)> m_canvasInputFilter = DefaultCanvasInputFilter;
 
         Vec2F m_firstCursorPressRenderTargetCoords = Vec2F::c_zero;
         U32 m_firstCursorPressTime = 0u;

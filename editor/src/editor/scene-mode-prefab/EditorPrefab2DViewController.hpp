@@ -133,6 +133,20 @@ namespace Maze
         //////////////////////////////////////////
         bool calculateSelectionDesignBounds(Vec2F& _outMin, Vec2F& _outMax) const;
 
+        //////////////////////////////////////////
+        void accumulateDesignBounds(
+            Transform2D* _transform,
+            bool _includeChildren,
+            bool& _hasBounds,
+            Vec2F& _outMin,
+            Vec2F& _outMax) const;
+
+        //////////////////////////////////////////
+        bool calculatePrefabRootDesignBounds(
+            bool _includeChildren,
+            Vec2F& _outMin,
+            Vec2F& _outMax) const;
+
 
         //////////////////////////////////////////
         void pickAtCanvasPosition(Vec2F const& _canvasPosition);

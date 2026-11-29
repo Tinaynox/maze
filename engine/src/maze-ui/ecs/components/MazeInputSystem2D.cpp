@@ -1268,6 +1268,9 @@ namespace Maze
             if (!canvasEntity || canvasEntity->getAdding() || canvasEntity->getRemoving())
                 continue;
 
+            if (!m_canvasInputFilter(_canvas))
+                continue;
+
             CanvasData canvasData;
             canvasData.canvas = _canvas;
 
