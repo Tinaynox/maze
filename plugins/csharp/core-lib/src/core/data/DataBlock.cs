@@ -451,7 +451,7 @@ namespace Maze.Core
         #endregion
         #region Param String
         public void AddString(string name, string value) { AddParamByName(name, value); }
-        public void AddString(string name, byte[] value) { AddString(name, Encoding.ASCII.GetString(value)); }
+        public void AddString(string name, byte[] value) { AddString(name, Encoding.UTF8.GetString(value)); }
         public void SetString(int paramIndex, string value) { SetParam(paramIndex, value); }
         public void SetString(string name, string value) { SetParam(name, value); }
         public string GetString(string name, string defValue = default(string)) { return GetParamValueByName(name, defValue); }
@@ -530,7 +530,7 @@ namespace Maze.Core
             ByteBuffer byteBuffer = new ByteBuffer();
             DataBlockTextSerialization.SaveText(this, byteBuffer, compact ? (uint)DataBlockTextSerialization.DataBlockTextFlags.Compact : 0u);
 
-            return Encoding.ASCII.GetString(byteBuffer.Data);
+            return Encoding.UTF8.GetString(byteBuffer.Data);
         }
 
         public override string ToString()

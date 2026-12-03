@@ -177,7 +177,7 @@ namespace Maze.Core
                 readStream.Read(out byte[] stringBytes, stringSize);
                 readStream.Read(out uint stringId);
 
-                string str = Encoding.ASCII.GetString(stringBytes);
+                string str = Encoding.UTF8.GetString(stringBytes);
 
                 dataBlock.Shared.SetString(str, stringId);
             }
@@ -340,10 +340,10 @@ namespace Maze.Core
 
             foreach (var stringData in stringsMap)
             {
-                byte[] asciiBytes = Encoding.ASCII.GetBytes(stringData.Key);
-                writeStream.Write((ushort)asciiBytes.Length);
+                byte[] utf8Bytes = Encoding.UTF8.GetBytes(stringData.Key);
+                writeStream.Write((ushort)utf8Bytes.Length);
                 
-                writeStream.Write(asciiBytes);
+                writeStream.Write(utf8Bytes);
                 writeStream.Write((uint)stringData.Value);
             }
 

@@ -72,7 +72,7 @@ namespace Maze.Core
                     stream.Write((byte)'~');
                     stream.Write((byte)'~');
                 }
-                else if (c == quote[0] && (quoteLen == 1 || value[i + 1] == c))
+                else if (c == quote[0] && (quoteLen == 1 || (i + 1 < value.Length && value[i + 1] == c)))
                 {
                     if (c == '\"')
                     {
@@ -159,7 +159,7 @@ namespace Maze.Core
                     {
                         stream.WriteASCII('/');
                         stream.WriteASCII('*');
-                        stream.WriteASCII(dataBlock.GetString(i));
+                        stream.WriteUTF8(dataBlock.GetString(i));
                         stream.WriteASCII('*');
                         stream.WriteASCII('/');
                         WriteEndOfLine();
@@ -169,16 +169,16 @@ namespace Maze.Core
                     {
                         stream.WriteASCII('/');
                         stream.WriteASCII('/');
-                        stream.WriteASCII(dataBlock.GetString(i));
+                        stream.WriteUTF8(dataBlock.GetString(i));
                         WriteEndOfLine();
                     }
                     continue;
                 }
 
                 if (nameIsSimple)
-                    WriteSimpleString(stream, Encoding.ASCII.GetBytes(name));
+                    WriteSimpleString(stream, Encoding.UTF8.GetBytes(name));
                 else
-                    WriteComplexString(stream, Encoding.ASCII.GetBytes(name));
+                    WriteComplexString(stream, Encoding.UTF8.GetBytes(name));
 
                 stream.WriteASCII(':');
                 stream.WriteASCII(GetDataBlockParamTypeString(param.Type));
@@ -194,7 +194,7 @@ namespace Maze.Core
 
                 if (param.Type == DataBlockParamType.ParamString)
                 {
-                    WriteComplexString(stream, Encoding.ASCII.GetBytes(dataBlock.GetString(i)));
+                    WriteComplexString(stream, Encoding.UTF8.GetBytes(dataBlock.GetString(i)));
                 }
                 else
                 {
@@ -282,7 +282,7 @@ namespace Maze.Core
                     {
                         stream.WriteASCII('/');
                         stream.WriteASCII('*');
-                        stream.WriteASCII(childBlock.GetString(0));
+                        stream.WriteUTF8(childBlock.GetString(0));
                         stream.WriteASCII('*');
                         stream.WriteASCII('/');
                         WriteEndOfLine();
@@ -292,7 +292,7 @@ namespace Maze.Core
                     {
                         stream.WriteASCII('/');
                         stream.WriteASCII('/');
-                        stream.WriteASCII(childBlock.GetString(0));
+                        stream.WriteUTF8(childBlock.GetString(0));
                         WriteEndOfLine();
                     }
 
@@ -303,9 +303,9 @@ namespace Maze.Core
                     WriteIndent(level * 2);
 
                 if (nameIsSimple)
-                    WriteSimpleString(stream, Encoding.ASCII.GetBytes(name));
+                    WriteSimpleString(stream, Encoding.UTF8.GetBytes(name));
                 else
-                    WriteComplexString(stream, Encoding.ASCII.GetBytes(name));
+                    WriteComplexString(stream, Encoding.UTF8.GetBytes(name));
 
                 if (childBlock.IsEmpty())
                 {
@@ -585,7 +585,7 @@ namespace Maze.Core
                     FlushPendingComments(dataBlock, false);
 
                     DataBlock newBlock = dataBlock.AddNewDataBlock(
-                        Encoding.ASCII.GetString(m_NameText.ToArray()));
+                        Encoding.UTF8.GetString(m_NameText.ToArray()));
 
                     if (newBlock != null)
                     {
@@ -608,7 +608,7 @@ namespace Maze.Core
                     }
 
                     DataBlockParamType paramType = DataBlockTextSerialization.GetDataBlockParamType(
-                        Encoding.ASCII.GetString(m_TypeNameText.ToArray()));
+                        Encoding.UTF8.GetString(m_TypeNameText.ToArray()));
                     
                     if (paramType == DataBlockParamType.None)
                     {
@@ -651,7 +651,7 @@ namespace Maze.Core
                     if (!ParseValue(m_ValueText))
                         return false;
 
-                    if (!AddParam(dataBlock, Encoding.ASCII.GetString(m_NameText.ToArray()), paramType, m_ValueText))
+                    if (!AddParam(dataBlock, Encoding.UTF8.GetString(m_NameText.ToArray()), paramType, m_ValueText))
                         return false;
 
                     m_WasNewLineAfterStatement = false;
@@ -664,7 +664,7 @@ namespace Maze.Core
                 else
                 {
                     byte ch = ReadCharNoRewind();
-                    ProcessSyntaxError($"Syntax error! char = '{(char)ch}'({ch}), name='{Encoding.ASCII.GetString(m_NameText.ToArray())}', offset={m_ReadStream.Offset}");
+                    ProcessSyntaxError($"Syntax error! char = '{(char)ch}'({ch}), name='{Encoding.UTF8.GetString(m_NameText.ToArray())}', offset={m_ReadStream.Offset}");
                     return false;
                 }
             }
@@ -738,7 +738,7 @@ namespace Maze.Core
                                     cppCommentStartOffset);
                                 m_DataBlock.AddString(
                                     DataBlockSerializationUtils.CommentEndlineCppString,
-                                    Encoding.ASCII.GetString(commentBuffer));
+                                    Encoding.UTF8.GetString(commentBuffer));
                             }
                             else
                             {
@@ -748,7 +748,7 @@ namespace Maze.Core
                                     cppCommentStartOffset);
                                 m_DataBlock.AddNewDataBlock(DataBlockSerializationUtils.CommentEndlineCppString).AddString(
                                     DataBlockSerializationUtils.CommentEndlineCppString,
-                                    Encoding.ASCII.GetString(commentBuffer));
+                                    Encoding.UTF8.GetString(commentBuffer));
                             }
 
                             continue;
@@ -796,7 +796,7 @@ namespace Maze.Core
                                     cCommentStartOffset);
                                 m_DataBlock.AddString(
                                     DataBlockSerializationUtils.CommentEndlineCString,
-                                    Encoding.ASCII.GetString(commentBuffer));
+                                    Encoding.UTF8.GetString(commentBuffer));
                             }
                             else
                             {
@@ -806,7 +806,7 @@ namespace Maze.Core
                                     cCommentStartOffset);
                                 m_DataBlock.AddNewDataBlock(DataBlockSerializationUtils.CommentEndlineCString).AddString(
                                     DataBlockSerializationUtils.CommentEndlineCString,
-                                    Encoding.ASCII.GetString(commentBuffer));
+                                    Encoding.UTF8.GetString(commentBuffer));
                             }
 
                             continue;
@@ -1179,7 +1179,7 @@ namespace Maze.Core
                 int length = value.Count;
                 while (length > 0 && value[length - 1] == 0)
                     --length;
-                dataBlock.AddString(name, Encoding.ASCII.GetString(value.ToArray(), 0, length));
+                dataBlock.AddString(name, Encoding.UTF8.GetString(value.ToArray(), 0, length));
             }
             else
             {

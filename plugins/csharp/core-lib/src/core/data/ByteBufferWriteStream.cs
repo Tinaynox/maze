@@ -64,6 +64,11 @@ namespace Maze.Core
             return Write(asciiBytes);
         }
 
+        public ByteBufferWriteStream WriteUTF8(string str)
+        {
+            return Write(System.Text.Encoding.UTF8.GetBytes(str));
+        }
+
         public ByteBufferWriteStream WriteASCII(char ch)
         {            
             return Write((byte)ch);
