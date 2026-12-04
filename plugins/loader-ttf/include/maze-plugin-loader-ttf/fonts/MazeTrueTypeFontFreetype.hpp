@@ -149,6 +149,10 @@ namespace Maze
         inline Rect2S findGlyphRect(TTFPagePtr const& _page, U32 _width, U32 _height);
 
         //////////////////////////////////////////
+        // Makes the page texture 2 times bigger and moves all loaded glyphs to it
+        inline bool growPageTexture(TTFPagePtr const& _page);
+
+        //////////////////////////////////////////
         inline U32 getTTFGlyphKey(U32 _fontSize, bool _bold) const
         {
             U32 boldFlag = _bold ? 0x80000000u : 0u;
@@ -264,10 +268,11 @@ namespace Maze
             width += 2 * padding;
             height += 2 * padding;
 
-            glyph.texture = _page->texture;
-
             // Find a good position for the new glyph into the texture
             glyph.textureRect = findGlyphRect(_page, width, height);
+
+            // The page texture could be replaced by a bigger one in findGlyphRect
+            glyph.texture = _page->texture;
 
             // Make sure the texture data is positioned in the center
             // of the allocated texture rectangle
@@ -378,38 +383,13 @@ namespace Maze
             bestRatio = ratio;
         }
 
-        bool texturesChanged = false;
-
         // If we didn't find a matching row, create a new one (10% taller than the glyph)
         if (!row)
         {
             S32 rowHeight = _height + _height / 10;
             while (((S32)_page->nextRow + rowHeight >= _page->texture->getSize().y) || ((S32)_width >= _page->texture->getSize().x))
             {
-                // Not enough space: resize the texture if possible
-                U32 textureWidth = _page->texture->getSize().x;
-                U32 textureHeight = _page->texture->getSize().y;
-                U32 textureMaximumSize = RenderSystem::GetCurrentInstancePtr()->getTextureMaxSize();
-
-                if ((textureWidth * 2 <= textureMaximumSize) && (textureHeight * 2 <= textureMaximumSize))
-                {
-                    // Make the texture 2 times bigger
-                    Texture2DPtr newTexture = Texture2D::Create(textureWidth * 2, textureHeight * 2, PixelFormat::RGBA_U8);
-                    newTexture->setName("ttf_texture");
-                    newTexture->copyImageFrom(_page->texture);
-                    newTexture->setMinFilter(_page->texture->getMinFilter());
-                    newTexture->setMagFilter(_page->texture->getMagFilter());
-                    _page->texture.swap(newTexture);
-
-                    for (auto glyph : _page->glyphs)
-                    {
-                        glyph.second.textureCoords.position = (Vec2F)glyph.second.textureRect.position / _page->texture->getSize();
-                        glyph.second.textureCoords.size = (Vec2F)glyph.second.textureRect.size / _page->texture->getSize();
-                    }
-
-                    texturesChanged = true;
-                }
-                else
+                if (!growPageTexture(_page))
                 {
                     // Oops, we've reached the maximum texture size...
                     MAZE_ERROR("Failed to add a new character to the font: the maximum texture size has been reached");
@@ -429,10 +409,42 @@ namespace Maze
         // Update the row informations
         row->width += _width;
 
-        if (texturesChanged)
-            eventTexturesChanged();
-
         return rect;
+    }
+
+    //////////////////////////////////////////
+    inline bool TrueTypeFontFreetype::growPageTexture(TTFPagePtr const& _page)
+    {
+        U32 textureWidth = _page->texture->getSize().x * 2;
+        U32 textureHeight = _page->texture->getSize().y * 2;
+        U32 textureMaximumSize = RenderSystem::GetCurrentInstancePtr()->getTextureMaxSize();
+
+        if (textureWidth > textureMaximumSize || textureHeight > textureMaximumSize)
+            return false;
+
+        Texture2DPtr newTexture = Texture2D::Create(textureWidth, textureHeight, PixelFormat::RGBA_U8);
+        newTexture->setName("ttf_texture");
+        newTexture->copyImageFrom(_page->texture);
+        newTexture->setMinFilter(_page->texture->getMinFilter());
+        newTexture->setMagFilter(_page->texture->getMagFilter());
+        _page->texture = newTexture;
+
+        for (auto& glyphData : _page->glyphs)
+        {
+            FontGlyph& glyph = glyphData.second;
+
+            // Glyphs without pixels (e.g. space)
+            if (!glyph.texture)
+                continue;
+
+            glyph.texture = newTexture;
+            glyph.textureCoords.position = (Vec2F)glyph.textureRect.position / newTexture->getSize();
+            glyph.textureCoords.size = (Vec2F)glyph.textureRect.size / newTexture->getSize();
+        }
+
+        eventTexturesChanged();
+
+        return true;
     }
     
 

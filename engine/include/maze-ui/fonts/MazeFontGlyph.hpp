@@ -32,6 +32,7 @@
 //////////////////////////////////////////
 #include "maze-ui/MazeUIHeader.hpp"
 #include "maze-core/math/MazeRect2.hpp"
+#include "maze-core/math/MazeVec3.hpp"
 #include "maze-core/ecs/MazeEntity.hpp"
 
 
@@ -39,12 +40,38 @@
 namespace Maze
 {
     //////////////////////////////////////////
+    MAZE_USING_MANAGED_SHARED_PTR(Sprite);
     MAZE_USING_MANAGED_SHARED_PTR(Texture2D);
     MAZE_USING_SHARED_PTR(TrueTypeFont);
     
 
     //////////////////////////////////////////
-    // Class Font
+    // Struct FontGlyphAnimation
+    //
+    // Played entirely by the font vertex shader - the text mesh is never rebuilt
+    //
+    //////////////////////////////////////////
+    struct MAZE_UI_API FontGlyphAnimation
+    {
+        //////////////////////////////////////////
+        // Each component holds two 12-bit integers (see GetGlyphFrameOffset in the font shaders):
+        //   x - frames count, columns count
+        //   y - frame duration (1/1000 s), loop delay (1/100 s)
+        //   z - frame stride (1/4096 of the texture)
+        // Zero vector means a static glyph
+        Vec3F pack() const;
+
+        U32 framesCount = 1u;
+        U32 columns = 1u;
+        F32 frameDuration = 0.0f;
+        F32 loopDelay = 0.0f;
+        // Distance between neighbor frames in texture coordinates
+        Vec2F frameStride = Vec2F::c_zero;
+    };
+
+
+    //////////////////////////////////////////
+    // Struct FontGlyph
     //
     //////////////////////////////////////////
     struct MAZE_UI_API FontGlyph
@@ -59,6 +86,9 @@ namespace Maze
         Rect2S textureRect;
         // Texture coordinates of the glyph inside the font's texture
         Rect2F textureCoords;
+        // Keeps its own colors, only the text alpha is applied
+        bool colored = false;
+        FontGlyphAnimation animation;
     };
 
 
@@ -78,17 +108,23 @@ namespace Maze
     //////////////////////////////////////////
     // Struct SpriteFontGlyphData
     //
+    // Metrics are in ems, so a sprite glyph follows any font size
+    //
     //////////////////////////////////////////
     struct MAZE_UI_API SpriteFontGlyphData
     {
-        //////////////////////////////////////////
-        FontGlyph const& ensureGlyph(U32 _fontSize);
+        String spriteName;
 
-        //////////////////////////////////////////
-        void collectAllTextures(U32 _fontSize, bool _bold, Vector<Texture2DPtr>& _result) const;
+        // Glyph height, the glyph is centered on capital letters
+        F32 scale = 1.2f;
+        Vec2F offset = Vec2F::c_zero;
+        // Empty space on each side
+        F32 spacing = 0.06f;
+        // Multiplied by the text color (for monochrome icons)
+        bool tinted = false;
 
-        U32 spriteGlyphFontSize = 0u;
-        FontGlyph spriteGlyph;
+        SpritePtr sprite;
+        Size atlasEntryIndex = 0u;
         Map<U32, FontGlyph> glyphs;
     };
 

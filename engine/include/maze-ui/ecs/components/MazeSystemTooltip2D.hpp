@@ -42,13 +42,14 @@ namespace Maze
     MAZE_USING_SHARED_PTR(SystemTooltip2D);
     MAZE_USING_SHARED_PTR(Transform2D);
     MAZE_USING_SHARED_PTR(UIElement2D);
-    MAZE_USING_SHARED_PTR(SystemTextRenderer2D);
+    MAZE_USING_SHARED_PTR(AbstractTextRenderer2D);
     MAZE_USING_SHARED_PTR(Entity);
 
 
     //////////////////////////////////////////
     // Class SystemTooltip2D
     // Shows the text in a panel below the element (UIElement2D) after the cursor rests on it for the delay.
+    // The text uses the default font material, the system font is only a fallback when there is none.
     // The panel is created on first show, on top of the root canvas
     //
     //////////////////////////////////////////
@@ -126,6 +127,9 @@ namespace Maze
         bool createView();
 
         //////////////////////////////////////////
+        void updateViewLayout();
+
+        //////////////////////////////////////////
         void updateViewPosition();
 
         //////////////////////////////////////////
@@ -142,7 +146,11 @@ namespace Maze
 
         EntityPtr m_viewEntity;
         Transform2DPtr m_viewTransform;
-        SystemTextRenderer2DPtr m_viewText;
+        Transform2DPtr m_viewPanelTransform;
+        Transform2DPtr m_viewShadowTransform;
+        Transform2DPtr m_viewTextTransform;
+        AbstractTextRenderer2DPtr m_viewText;
+        bool m_viewLayoutDirty = false;
     };
 
 

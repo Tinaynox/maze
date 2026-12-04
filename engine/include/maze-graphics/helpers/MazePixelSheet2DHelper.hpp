@@ -48,6 +48,12 @@ namespace Maze
         MAZE_GRAPHICS_API bool ConvertA1RGB5ToRGB5A1(PixelSheet2D& _pixelSheet);
 
         //////////////////////////////////////////
+        // Supports 8-bit RGB(A)/BGR(A) and DXT1/DXT3/DXT5 sheets
+        MAZE_GRAPHICS_API bool ConvertToRGBA_U8(
+            PixelSheet2D const& _pixelSheet,
+            PixelSheet2D& _outPixelSheet);
+
+        //////////////////////////////////////////
         MAZE_GRAPHICS_API bool SaveTGA(
             PixelSheet2D const& _pixelSheet,
             CString _fileName,

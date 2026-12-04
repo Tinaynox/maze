@@ -67,6 +67,24 @@ namespace Maze
 
 
     //////////////////////////////////////////
+    // Struct SpriteFlipbook
+    //
+    //////////////////////////////////////////
+    SpriteFlipbook SpriteFlipbook::FromDataBlock(DataBlock const& _dataBlock)
+    {
+        SpriteFlipbook flipbook;
+        flipbook.columns = Math::Max(1, _dataBlock.getS32(MAZE_HCS("columns"), 1));
+        flipbook.rows = Math::Max(1, _dataBlock.getS32(MAZE_HCS("rows"), 1));
+
+        S32 cellsCount = flipbook.columns * flipbook.rows;
+        flipbook.framesCount = Math::Clamp(_dataBlock.getS32(MAZE_HCS("framesCount"), cellsCount), 1, cellsCount);
+        flipbook.framesPerSecond = Math::Max(0.001f, _dataBlock.getF32(MAZE_HCS("framesPerSecond"), flipbook.framesPerSecond));
+        flipbook.loopDelay = Math::Max(0.0f, _dataBlock.getF32(MAZE_HCS("loopDelay"), 0.0f));
+        return flipbook;
+    }
+
+
+    //////////////////////////////////////////
     MAZE_IMPLEMENT_INDEXED_RESOURCE(Sprite);
 
 
@@ -204,7 +222,7 @@ namespace Maze
                 m_name = m_texture->getName();
 
             if (m_autoSize)
-                m_colorSize = m_nativeSize = m_texture->getSize();
+                updateAutoSize();
         }
 
         updateTextureCoords();
@@ -218,11 +236,58 @@ namespace Maze
         // Main thread (texture pixel data is always uploaded on the main thread).
         // Sizes with auto tracking and texture coords are stale now - recalculate them
         if (m_autoSize)
-            m_colorSize = m_nativeSize = m_texture->getSize();
+            updateAutoSize();
 
         updateTextureCoords();
 
         eventDataChanged(this);
+    }
+
+    //////////////////////////////////////////
+    void Sprite::updateAutoSize()
+    {
+        Vec2F textureSize = m_texture->getSize();
+
+        if (!m_flipbook.isAnimated())
+        {
+            m_colorSize = m_nativeSize = textureSize;
+            return;
+        }
+
+        m_colorSize = m_nativeSize = Vec2F(
+            textureSize.x / (F32)m_flipbook.columns,
+            textureSize.y / (F32)m_flipbook.rows);
+        m_colorPosition = Vec2F(0.0f, textureSize.y - m_colorSize.y);
+    }
+
+    //////////////////////////////////////////
+    void Sprite::setFlipbook(SpriteFlipbook const& _flipbook)
+    {
+        if (m_flipbook == _flipbook)
+            return;
+
+        m_flipbook = _flipbook;
+
+        if (m_autoSize && m_texture)
+        {
+            m_colorPosition = Vec2F::c_zero;
+            updateAutoSize();
+            updateTextureCoords();
+        }
+
+        eventDataChanged(this);
+    }
+
+    //////////////////////////////////////////
+    Rect2F Sprite::getFrameRect(S32 _frameIndex) const
+    {
+        S32 column = _frameIndex % m_flipbook.columns;
+        S32 row = _frameIndex / m_flipbook.columns;
+
+        // Texture rows go from bottom to top
+        return Rect2F(
+            m_colorPosition + Vec2F((F32)column * m_colorSize.x, -(F32)row * m_colorSize.y),
+            m_colorSize);
     }
 
     //////////////////////////////////////////

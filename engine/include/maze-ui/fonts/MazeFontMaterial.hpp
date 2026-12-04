@@ -50,6 +50,7 @@ namespace Maze
     MAZE_USING_MANAGED_SHARED_PTR(AssetFile);
     MAZE_USING_SHARED_PTR(Font);
     MAZE_USING_MANAGED_SHARED_PTR(Material);
+    MAZE_USING_MANAGED_SHARED_PTR(Texture2D);
 
 
     //////////////////////////////////////////
@@ -59,6 +60,8 @@ namespace Maze
     struct MAZE_UI_API FontMaterialRenderData
     {
         Vector<Texture2D*> textures;
+        // u_baseMaps refers to raw pointers, so replaced textures must stay alive until the next update
+        Vector<Texture2DPtr> textureHolders;
         Map<Texture2D*, S32> textureIndices;
         MaterialPtr material;
         bool texturesDirty = true;

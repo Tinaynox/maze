@@ -124,6 +124,18 @@ namespace Maze
         inline Texture2DPtr const& getTransparentChessTexture() const { return m_transparentChessTexture; }
 
         //////////////////////////////////////////
+        inline SpritePtr const& getTooltipPanelSprite() const { return m_tooltipPanelSprite; }
+
+        //////////////////////////////////////////
+        inline void setTooltipPanelSprite(SpritePtr const& _value) { m_tooltipPanelSprite = _value; }
+
+        //////////////////////////////////////////
+        inline SpritePtr const& getTooltipShadowSprite() const { return m_tooltipShadowSprite; }
+
+        //////////////////////////////////////////
+        inline void setTooltipShadowSprite(SpritePtr const& _value) { m_tooltipShadowSprite = _value; }
+
+        //////////////////////////////////////////
         void createUIElements();
 
     protected:
@@ -153,6 +165,9 @@ namespace Maze
         SpritePtr m_defaultUISprites[(Size)DefaultUISprite::MAX];
 
         Texture2DPtr m_transparentChessTexture;
+
+        SpritePtr m_tooltipPanelSprite;
+        SpritePtr m_tooltipShadowSprite;
     };
     
 

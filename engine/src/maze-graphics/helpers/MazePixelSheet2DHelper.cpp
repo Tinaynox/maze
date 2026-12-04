@@ -71,6 +71,164 @@ namespace Maze
         }
 
         //////////////////////////////////////////
+        static void DecodeDXTColorBlock(U8 const* _block, bool _threeColorModeAllowed, U8 (&_outTexels)[16][4])
+        {
+            U32 const color0 = (U32)_block[0] | ((U32)_block[1] << 8);
+            U32 const color1 = (U32)_block[2] | ((U32)_block[3] << 8);
+
+            U32 palette[4][3];
+            U32 const endpoints[2] = { color0, color1 };
+            for (S32 i = 0; i < 2; ++i)
+            {
+                U32 const r = (endpoints[i] >> 11) & 31u;
+                U32 const g = (endpoints[i] >> 5) & 63u;
+                U32 const b = endpoints[i] & 31u;
+                palette[i][0] = (r << 3) | (r >> 2);
+                palette[i][1] = (g << 2) | (g >> 4);
+                palette[i][2] = (b << 3) | (b >> 2);
+            }
+
+            bool const threeColorMode = _threeColorModeAllowed && color0 <= color1;
+            for (S32 c = 0; c < 3; ++c)
+            {
+                if (threeColorMode)
+                {
+                    palette[2][c] = (palette[0][c] + palette[1][c]) / 2u;
+                    palette[3][c] = 0u;
+                }
+                else
+                {
+                    palette[2][c] = (2u * palette[0][c] + palette[1][c]) / 3u;
+                    palette[3][c] = (palette[0][c] + 2u * palette[1][c]) / 3u;
+                }
+            }
+
+            for (S32 i = 0; i < 16; ++i)
+            {
+                U32 const index = (_block[4 + i / 4] >> ((i % 4) * 2)) & 3u;
+                for (S32 c = 0; c < 3; ++c)
+                    _outTexels[i][c] = (U8)palette[index][c];
+                _outTexels[i][3] = 255u;
+            }
+        }
+
+        //////////////////////////////////////////
+        static void DecodeDXT3AlphaBlock(U8 const* _block, U8 (&_outTexels)[16][4])
+        {
+            for (S32 i = 0; i < 16; ++i)
+                _outTexels[i][3] = (U8)(((_block[i / 2] >> ((i % 2) * 4)) & 15u) * 17u);
+        }
+
+        //////////////////////////////////////////
+        static void DecodeDXT5AlphaBlock(U8 const* _block, U8 (&_outTexels)[16][4])
+        {
+            U32 palette[8];
+            palette[0] = _block[0];
+            palette[1] = _block[1];
+            if (palette[0] > palette[1])
+            {
+                for (U32 i = 1u; i < 7u; ++i)
+                    palette[i + 1u] = ((7u - i) * palette[0] + i * palette[1]) / 7u;
+            }
+            else
+            {
+                for (U32 i = 1u; i < 5u; ++i)
+                    palette[i + 1u] = ((5u - i) * palette[0] + i * palette[1]) / 5u;
+                palette[6] = 0u;
+                palette[7] = 255u;
+            }
+
+            U64 indices = 0u;
+            for (S32 i = 0; i < 6; ++i)
+                indices |= (U64)_block[2 + i] << (8 * i);
+
+            for (S32 i = 0; i < 16; ++i)
+                _outTexels[i][3] = (U8)palette[(indices >> (3 * i)) & 7u];
+        }
+
+        //////////////////////////////////////////
+        static void DecodeDXT(PixelSheet2D const& _pixelSheet, PixelSheet2D& _outPixelSheet)
+        {
+            PixelFormat::Enum const format = _pixelSheet.getFormat();
+            bool const dxt1 = (format == PixelFormat::DXT1_RGB);
+            S32 const blockSize = dxt1 ? 8 : 16;
+
+            S32 const width = _pixelSheet.getWidth();
+            S32 const height = _pixelSheet.getHeight();
+            U8 const* block = _pixelSheet.getDataRO();
+            U8* const outData = _outPixelSheet.getDataRW();
+
+            U8 texels[16][4];
+            for (S32 blockY = 0; blockY < height; blockY += 4)
+            {
+                for (S32 blockX = 0; blockX < width; blockX += 4, block += blockSize)
+                {
+                    DecodeDXTColorBlock(dxt1 ? block : block + 8, dxt1, texels);
+
+                    if (format == PixelFormat::DXT3_RGBA)
+                        DecodeDXT3AlphaBlock(block, texels);
+                    else
+                    if (format == PixelFormat::DXT5_RGBA)
+                        DecodeDXT5AlphaBlock(block, texels);
+
+                    S32 const columns = Math::Min(4, width - blockX);
+                    S32 const rows = Math::Min(4, height - blockY);
+                    for (S32 y = 0; y < rows; ++y)
+                        memcpy(
+                            outData + ((Size)(blockY + y) * (Size)width + (Size)blockX) * 4u,
+                            texels[y * 4],
+                            (Size)columns * 4u);
+                }
+            }
+        }
+
+        //////////////////////////////////////////
+        MAZE_GRAPHICS_API bool ConvertToRGBA_U8(
+            PixelSheet2D const& _pixelSheet,
+            PixelSheet2D& _outPixelSheet)
+        {
+            PixelFormat::Enum const format = _pixelSheet.getFormat();
+
+            _outPixelSheet.setFormat(PixelFormat::RGBA_U8);
+            _outPixelSheet.setSize(_pixelSheet.getSize());
+
+            switch (format)
+            {
+                case PixelFormat::RGB_U8:
+                case PixelFormat::RGBA_U8:
+                case PixelFormat::BGR_U8:
+                case PixelFormat::BGRA_U8:
+                {
+                    bool const bgr = (format == PixelFormat::BGR_U8 || format == PixelFormat::BGRA_U8);
+                    S32 const bytesPerPixel = _pixelSheet.getBytesPerPixel();
+                    Size const pixelsCount = (Size)_pixelSheet.getWidth() * (Size)_pixelSheet.getHeight();
+
+                    U8 const* src = _pixelSheet.getDataRO();
+                    U8* dst = _outPixelSheet.getDataRW();
+                    for (Size i = 0; i < pixelsCount; ++i, src += bytesPerPixel, dst += 4)
+                    {
+                        dst[0] = src[bgr ? 2 : 0];
+                        dst[1] = src[1];
+                        dst[2] = src[bgr ? 0 : 2];
+                        dst[3] = bytesPerPixel == 4 ? src[3] : 255u;
+                    }
+                    return true;
+                }
+                case PixelFormat::DXT1_RGB:
+                case PixelFormat::DXT3_RGBA:
+                case PixelFormat::DXT5_RGBA:
+                {
+                    DecodeDXT(_pixelSheet, _outPixelSheet);
+                    return true;
+                }
+                default:
+                    break;
+            }
+
+            return false;
+        }
+
+        //////////////////////////////////////////
         inline U8 ConvertPixelChannelDataToU8(
             const U8* _channelPointer, PixelFormat::Enum _pixelFormat)
         {

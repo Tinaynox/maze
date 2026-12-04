@@ -378,8 +378,10 @@ namespace Maze
         bool m_bold = false;
 
     private:
-        // Outline quads occupy [0, m_outlineQuadsCount) of the local buffers
+        // Local buffers layout: outline quads, then text colored quads, then emoji quads
+        // (they keep their own colors)
         Size m_outlineQuadsCount = 0u;
+        Size m_emojiQuadsCount = 0u;
 
         // True when the current text actually contains color tags -
         // glyph colors then depend on the tags and require a full relayout

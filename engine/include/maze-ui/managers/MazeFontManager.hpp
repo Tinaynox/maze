@@ -49,6 +49,7 @@ namespace Maze
     MAZE_USING_SHARED_PTR(TrueTypeFontManager);
     MAZE_USING_SHARED_PTR(TrueTypeFont);
     MAZE_USING_SHARED_PTR(Font);
+    MAZE_USING_MANAGED_SHARED_PTR(AssetFile);
     
 
     //////////////////////////////////////////
@@ -169,6 +170,15 @@ namespace Maze
         //////////////////////////////////////////
         bool init();
 
+        //////////////////////////////////////////
+        void applyPendingFontExtensions();
+
+        //////////////////////////////////////////
+        // Lets a project add its emojis to the engine fonts:
+        //   spritesFrom:String = "SourceFont.mzfont"
+        //   target { font:String = "TargetFont.mzfont" }
+        void applyFontExtension(AssetFilePtr const& _assetFile);
+
 
     protected:
         static FontManager* s_instance;
@@ -176,6 +186,9 @@ namespace Maze
         TrueTypeFontManagerPtr m_trueTypeFontManager;
 
         StringKeyMap<FontLibraryData> m_fontsLibrary;
+
+        // Applied when the whole assets directory is added, since they refer to other assets
+        Vector<AssetFilePtr> m_pendingFontExtensions;
 
         FontMaterialManagerPtr m_fontMaterialManager;
 

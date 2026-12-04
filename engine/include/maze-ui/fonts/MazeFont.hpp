@@ -32,6 +32,7 @@
 //////////////////////////////////////////
 #include "maze-ui/MazeUIHeader.hpp"
 #include "maze-ui/fonts/MazeFontGlyph.hpp"
+#include "maze-ui/fonts/MazeFontSpriteAtlas.hpp"
 #include "maze-ui/fonts/MazeTrueTypeFont.hpp"
 #include "maze-core/serialization/MazeXMLSerializable.hpp"
 #include "maze-core/serialization/MazeDataBlockSerializable.hpp"
@@ -133,6 +134,11 @@ namespace Maze
         //////////////////////////////////////////
         void collectAllTextures(U32 _fontSize, bool _bold, Vector<Texture2DPtr>& _result) const;
 
+
+        //////////////////////////////////////////
+        // Adds all sprite glyphs of another font, own glyphs have a priority
+        void addSpritesSource(HashedCString _fontName);
+
     public:
 
         //////////////////////////////////////////
@@ -182,6 +188,26 @@ namespace Maze
         //////////////////////////////////////////
         void notifyTexturesChanged();
 
+
+        //////////////////////////////////////////
+        void addSpriteGlyph(U32 _codePoint, SpriteFontGlyphData const& _spriteData);
+
+        //////////////////////////////////////////
+        void importSpritesFromSources();
+
+        //////////////////////////////////////////
+        FontGlyph const& ensureSpriteGlyph(SpriteFontGlyphData& _spriteData, U32 _fontSize);
+
+        //////////////////////////////////////////
+        // Sprites are loaded and packed when the first sprite glyph is requested
+        void ensureSpriteAtlas();
+
+        //////////////////////////////////////////
+        void unsubscribeSprites();
+
+        //////////////////////////////////////////
+        void notifySpriteDataChanged(Sprite* _sprite);
+
     protected:
         HashedString m_name;
 
@@ -190,6 +216,14 @@ namespace Maze
         // Codepoint -> storage cache, hit once per character during text
         // meshing. Values are pointers into m_glyphsData (cleared together)
         FlatHashMap<U32, FontGlyphStorageData*> m_glyphsMap;
+
+        // Invisible emoji modifiers (variation selectors, zero width joiner)
+        FontGlyphStorageData m_ignorableGlyphsData;
+
+        Vector<HashedString> m_spritesSources;
+
+        FontSpriteAtlas m_spriteAtlas;
+        bool m_spriteAtlasDirty = true;
     };
     
 

@@ -307,6 +307,11 @@ namespace Maze
                 EditorToolsStyles::GetInstancePtr()->loadStyles("EditorStyles.mzdata");
                 FontMaterialManager::GetInstancePtr()->setDefaultFontMaterial(EditorToolsStyles::GetInstancePtr()->getDefaultFontMaterial());
 
+                UIManager::GetInstancePtr()->setTooltipPanelSprite(
+                    SpriteManager::GetCurrentInstance()->getOrLoadSprite("GraphField.png"));
+                UIManager::GetInstancePtr()->setTooltipShadowSprite(
+                    SpriteManager::GetCurrentInstance()->getOrLoadSprite("GraphNodeShadow.png"));
+
                 setCurrentProgress(0.85f);
                 break;
             }

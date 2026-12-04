@@ -41,6 +41,13 @@
 namespace Maze
 {
     //////////////////////////////////////////
+    static bool IsIgnorableCodePoint(U32 _codePoint)
+    {
+        return _codePoint == 0x200Du || (_codePoint >= 0xFE00u && _codePoint <= 0xFE0Fu);
+    }
+
+
+    //////////////////////////////////////////
     // Class Font
     //
     //////////////////////////////////////////
@@ -56,6 +63,7 @@ namespace Maze
     Font::~Font()
     {
         unsubscribeGlyphsData();
+        unsubscribeSprites();
     }
 
     //////////////////////////////////////////
@@ -124,6 +132,8 @@ namespace Maze
         MAZE_ERROR_RETURN_VALUE_IF(!rootNode, false, "File '%s' loading error - empty root node children!", m_name.c_str());
 
         unsubscribeGlyphsData();
+        unsubscribeSprites();
+        m_spriteAtlasDirty = true;
 
         m_glyphsData.clear();
         m_glyphsMap.clear();
@@ -206,30 +216,14 @@ namespace Maze
 
                 if (symbolStr && spriteStr)
                 {
-                    SpritePtr const& sprite = SpriteManager::GetCurrentInstance()->getOrLoadSprite(spriteStr);
-                    if (sprite)
-                    {
-                        U32 symbol = 0;
-                        StringStream ss;
-                        ss << std::hex << symbolStr;
-                        ss >> symbol;
+                    U32 symbol = 0;
+                    StringStream ss;
+                    ss << std::hex << symbolStr;
+                    ss >> symbol;
 
-                        FontGlyphStorageData glyphsData;
-                        glyphsData.fromCodePoints = symbol;
-                        glyphsData.toCodePoints = symbol;
-                        glyphsData.type = FontGlyphStorageType::Sprite;
-                        glyphsData.spriteData.spriteGlyphFontSize = StringHelper::StringToU32(childElement->Attribute("fontSize"));
-                        glyphsData.spriteData.spriteGlyph.advance = StringHelper::StringToF32(childElement->Attribute("advance"));
-
-                        glyphsData.spriteData.spriteGlyph.bounds.position = sprite->getColorOffset() + Vec2F::FromString(childElement->Attribute("boundsPosition"));
-                        glyphsData.spriteData.spriteGlyph.bounds.size = sprite->getColorSize();
-                        glyphsData.spriteData.spriteGlyph.texture = sprite->getTexture();
-
-                        glyphsData.spriteData.spriteGlyph.textureCoords.position = sprite->getTextureCoordLB();
-                        glyphsData.spriteData.spriteGlyph.textureCoords.size = sprite->getTextureCoordSize();
-                        m_glyphsData.push_back(glyphsData);
-                        m_glyphsMap.clear();
-                    }
+                    SpriteFontGlyphData spriteData;
+                    spriteData.spriteName = spriteStr;
+                    addSpriteGlyph(symbol, spriteData);
                 }
             }
             else
@@ -263,7 +257,11 @@ namespace Maze
             childNode = childNode->NextSibling();
         }
 
+        importSpritesFromSources();
+
         subscribeGlyphsData();
+
+        notifyTexturesChanged();
 
         return true;
     }
@@ -272,6 +270,8 @@ namespace Maze
     bool Font::loadFromDataBlock(DataBlock const& _dataBlock)
     {
         unsubscribeGlyphsData();
+        unsubscribeSprites();
+        m_spriteAtlasDirty = true;
 
         m_glyphsData.clear();
         m_glyphsMap.clear();
@@ -323,28 +323,13 @@ namespace Maze
             {
                 if (subBlock->isParamExists(MAZE_HCS("symbol")) && subBlock->isParamExists(MAZE_HCS("sprite")))
                 {
-                    U32 symbol = subBlock->getU32(MAZE_HCS("symbol"));
-                    CString spriteStr = subBlock->getCString(MAZE_HCS("sprite"));
-
-                    SpritePtr const& sprite = SpriteManager::GetCurrentInstance()->getOrLoadSprite(spriteStr);
-                    if (sprite)
-                    {
-                        FontGlyphStorageData glyphsData;
-                        glyphsData.fromCodePoints = symbol;
-                        glyphsData.toCodePoints = symbol;
-                        glyphsData.type = FontGlyphStorageType::Sprite;
-                        glyphsData.spriteData.spriteGlyphFontSize = subBlock->getU32(MAZE_HCS("fontSize"));
-                        glyphsData.spriteData.spriteGlyph.advance = subBlock->getF32(MAZE_HCS("advance"));
-
-                        glyphsData.spriteData.spriteGlyph.bounds.position = sprite->getColorOffset() + subBlock->getVec2F(MAZE_HCS("boundsPosition"));
-                        glyphsData.spriteData.spriteGlyph.bounds.size = sprite->getColorSize();
-                        glyphsData.spriteData.spriteGlyph.texture = sprite->getTexture();
-
-                        glyphsData.spriteData.spriteGlyph.textureCoords.position = sprite->getTextureCoordLB();
-                        glyphsData.spriteData.spriteGlyph.textureCoords.size = sprite->getTextureCoordSize();
-                        m_glyphsData.push_back(glyphsData);
-                        m_glyphsMap.clear();
-                    }
+                    SpriteFontGlyphData spriteData;
+                    spriteData.spriteName = subBlock->getCString(MAZE_HCS("sprite"));
+                    spriteData.scale = subBlock->getF32(MAZE_HCS("scale"), spriteData.scale);
+                    spriteData.offset = subBlock->getVec2F(MAZE_HCS("offset"), spriteData.offset);
+                    spriteData.spacing = subBlock->getF32(MAZE_HCS("spacing"), spriteData.spacing);
+                    spriteData.tinted = subBlock->getBool(MAZE_HCS("tinted"), spriteData.tinted);
+                    addSpriteGlyph(subBlock->getU32(MAZE_HCS("symbol")), spriteData);
                 }
             }
             else
@@ -371,7 +356,11 @@ namespace Maze
             }
         }
 
+        importSpritesFromSources();
+
         subscribeGlyphsData();
+
+        notifyTexturesChanged();
 
         return true;
     }
@@ -415,8 +404,9 @@ namespace Maze
 
         if (it2 == m_glyphsData.end())
         {
-            m_glyphsMap[_codePoint] = nullptr;
-            return nullptr;
+            FontGlyphStorageData* glyphsData = IsIgnorableCodePoint(_codePoint) ? &m_ignorableGlyphsData : nullptr;
+            m_glyphsMap[_codePoint] = glyphsData;
+            return glyphsData;
         }
 
         m_glyphsMap[_codePoint] = &(*it2);
@@ -440,7 +430,7 @@ namespace Maze
         {
             case FontGlyphStorageType::None: return nullGlyph;
             case FontGlyphStorageType::TrueTypeFont: return _storage->getTrueTypeFont()->ensureGlyph(_codePoint, _fontSize, _bold);
-            case FontGlyphStorageType::Sprite: return _storage->spriteData.ensureGlyph(_fontSize);
+            case FontGlyphStorageType::Sprite: return ensureSpriteGlyph(_storage->spriteData, _fontSize);
             case FontGlyphStorageType::Entity: return _storage->entityData.ensureGlyph(_fontSize);
             default:
             {
@@ -469,7 +459,7 @@ namespace Maze
         {
             case FontGlyphStorageType::None: return nullGlyph;
             case FontGlyphStorageType::TrueTypeFont: return _storage->getTrueTypeFont()->ensureGlyph(_codePoint, _fontSize, _bold, _ttfPage);
-            case FontGlyphStorageType::Sprite: return _storage->spriteData.ensureGlyph(_fontSize);
+            case FontGlyphStorageType::Sprite: return ensureSpriteGlyph(_storage->spriteData, _fontSize);
             case FontGlyphStorageType::Entity: return _storage->entityData.ensureGlyph(_fontSize);
             default:
             {
@@ -506,7 +496,7 @@ namespace Maze
         {
             case FontGlyphStorageType::None: return nullGlyph;
             case FontGlyphStorageType::TrueTypeFont: return _storage->getTrueTypeFont()->ensureOutlinedGlyph(_codePoint, _fontSize, _bold, _outlineThickness);
-            case FontGlyphStorageType::Sprite: return _storage->spriteData.ensureGlyph(_fontSize);
+            case FontGlyphStorageType::Sprite: return ensureSpriteGlyph(_storage->spriteData, _fontSize);
             case FontGlyphStorageType::Entity: return _storage->entityData.ensureGlyph(_fontSize);
             default:
             {
@@ -535,7 +525,7 @@ namespace Maze
         {
             case FontGlyphStorageType::None: return nullGlyph;
             case FontGlyphStorageType::TrueTypeFont: return _storage->getTrueTypeFont()->ensureOutlinedGlyph(_codePoint, _fontSize, _bold, _outlineThickness, _ttfPage);
-            case FontGlyphStorageType::Sprite: return _storage->spriteData.ensureGlyph(_fontSize);
+            case FontGlyphStorageType::Sprite: return ensureSpriteGlyph(_storage->spriteData, _fontSize);
             case FontGlyphStorageType::Entity: return _storage->entityData.ensureGlyph(_fontSize);
             default:
             {
@@ -672,6 +662,182 @@ namespace Maze
             data.collectAllTextures(_fontSize, _bold, _result);
 
         m_defaultGlyphsData.collectAllTextures(_fontSize, _bold, _result);
+
+        m_spriteAtlas.collectAllTextures(_result);
+    }
+
+    //////////////////////////////////////////
+    void Font::addSpriteGlyph(U32 _codePoint, SpriteFontGlyphData const& _spriteData)
+    {
+        FontGlyphStorageData glyphsData(FontGlyphStorageType::Sprite);
+        glyphsData.fromCodePoints = _codePoint;
+        glyphsData.toCodePoints = _codePoint;
+        glyphsData.spriteData = _spriteData;
+        m_glyphsData.push_back(glyphsData);
+        m_glyphsMap.clear();
+    }
+
+    //////////////////////////////////////////
+    void Font::addSpritesSource(HashedCString _fontName)
+    {
+        if (eastl::find(m_spritesSources.begin(), m_spritesSources.end(), _fontName) != m_spritesSources.end())
+            return;
+
+        m_spritesSources.emplace_back(_fontName);
+
+        bool const isLoaded = (getDefaultFont() != nullptr);
+        if (!isLoaded)
+            return;
+
+        unsubscribeGlyphsData();
+        unsubscribeSprites();
+        m_spriteAtlasDirty = true;
+
+        importSpritesFromSources();
+
+        subscribeGlyphsData();
+
+        notifyTexturesChanged();
+    }
+
+    //////////////////////////////////////////
+    void Font::importSpritesFromSources()
+    {
+        for (HashedString const& sourceName : m_spritesSources)
+        {
+            FontPtr const source = FontManager::GetInstancePtr()->getOrLoadFont(sourceName.asHashedCString());
+            if (!source || source.get() == this)
+            {
+                MAZE_ERROR("Font '%s': can't take sprites from '%s'!", m_name.c_str(), sourceName.c_str());
+                continue;
+            }
+
+            for (FontGlyphStorageData const& sourceData : source->m_glyphsData)
+            {
+                if (sourceData.type != FontGlyphStorageType::Sprite)
+                    continue;
+
+                U32 const codePoint = sourceData.fromCodePoints;
+                bool const hasOwnGlyph = eastl::any_of(
+                    m_glyphsData.begin(),
+                    m_glyphsData.end(),
+                    [codePoint](FontGlyphStorageData const& _data) { return _data.contains(codePoint); });
+                if (hasOwnGlyph)
+                    continue;
+
+                SpriteFontGlyphData spriteData = sourceData.spriteData;
+                spriteData.sprite.reset();
+                spriteData.glyphs.clear();
+                addSpriteGlyph(codePoint, spriteData);
+            }
+        }
+    }
+
+    //////////////////////////////////////////
+    FontGlyph const& Font::ensureSpriteGlyph(SpriteFontGlyphData& _spriteData, U32 _fontSize)
+    {
+        ensureSpriteAtlas();
+
+        auto it = _spriteData.glyphs.find(_fontSize);
+        if (it != _spriteData.glyphs.end())
+            return it->second;
+
+        FontGlyph& glyph = _spriteData.glyphs[_fontSize];
+        if (!_spriteData.sprite)
+            return glyph;
+
+        FontSpriteAtlasEntry const& atlasEntry = m_spriteAtlas.getEntry(_spriteData.atlasEntryIndex);
+        Vec2F const& nativeSize = _spriteData.sprite->getNativeSize();
+        if (!atlasEntry.texture || nativeSize.y <= 0.0f)
+            return glyph;
+
+        F32 const fontSize = (F32)_fontSize;
+        F32 const capHeight = getDefaultFont()
+            ? getDefaultFont()->ensureGlyph('H', _fontSize, false).bounds.size.y
+            : fontSize * 0.7f;
+
+        // Whole pixels keep the following letters pixel perfect
+        F32 const height = Math::Max(1.0f, Math::Round(fontSize * _spriteData.scale));
+        F32 const spriteScale = height / nativeSize.y;
+        F32 const width = Math::Round(nativeSize.x * spriteScale);
+        F32 const spacing = Math::Round(fontSize * _spriteData.spacing);
+
+        glyph.advance = width + spacing * 2.0f;
+        glyph.bounds.position = Vec2F(
+            spacing + Math::Round(fontSize * _spriteData.offset.x),
+            Math::Round((capHeight - height) * 0.5f + fontSize * _spriteData.offset.y));
+        glyph.bounds.position += _spriteData.sprite->getColorOffset() * spriteScale;
+        glyph.bounds.size = _spriteData.sprite->getColorSize() * spriteScale;
+        glyph.texture = atlasEntry.texture;
+        glyph.textureCoords = atlasEntry.textureCoords;
+        glyph.colored = !_spriteData.tinted;
+        glyph.animation = atlasEntry.animation;
+
+        return glyph;
+    }
+
+    //////////////////////////////////////////
+    void Font::ensureSpriteAtlas()
+    {
+        if (!m_spriteAtlasDirty)
+            return;
+
+        MAZE_PROFILE_EVENT("Font::ensureSpriteAtlas");
+
+        unsubscribeSprites();
+
+        Vector<SpritePtr> sprites;
+        for (FontGlyphStorageData& glyphsData : m_glyphsData)
+        {
+            if (glyphsData.type != FontGlyphStorageType::Sprite)
+                continue;
+
+            SpriteFontGlyphData& spriteData = glyphsData.spriteData;
+            spriteData.glyphs.clear();
+            spriteData.sprite = SpriteManager::GetCurrentInstance()->getOrLoadSprite(spriteData.spriteName);
+            if (!spriteData.sprite)
+            {
+                MAZE_ERROR("Font '%s': undefined sprite '%s'!", m_name.c_str(), spriteData.spriteName.c_str());
+                continue;
+            }
+
+            // Several symbols can share a sprite
+            auto it = eastl::find(sprites.begin(), sprites.end(), spriteData.sprite);
+            spriteData.atlasEntryIndex = (Size)(it - sprites.begin());
+            if (it == sprites.end())
+                sprites.push_back(spriteData.sprite);
+        }
+
+        m_spriteAtlas.build(sprites);
+
+        for (FontGlyphStorageData& glyphsData : m_glyphsData)
+        {
+            if (glyphsData.spriteData.sprite)
+                glyphsData.spriteData.sprite->eventDataChanged.subscribe(this, &Font::notifySpriteDataChanged);
+        }
+
+        m_spriteAtlasDirty = false;
+        notifyTexturesChanged();
+    }
+
+    //////////////////////////////////////////
+    void Font::unsubscribeSprites()
+    {
+        for (FontGlyphStorageData& glyphsData : m_glyphsData)
+        {
+            if (glyphsData.spriteData.sprite)
+                glyphsData.spriteData.sprite->eventDataChanged.unsubscribe(this, &Font::notifySpriteDataChanged);
+        }
+    }
+
+    //////////////////////////////////////////
+    void Font::notifySpriteDataChanged(Sprite* _sprite)
+    {
+        if (m_spriteAtlasDirty)
+            return;
+
+        m_spriteAtlasDirty = true;
+        notifyTexturesChanged();
     }
 
     //////////////////////////////////////////

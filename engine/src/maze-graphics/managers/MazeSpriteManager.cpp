@@ -193,6 +193,9 @@ namespace Maze
     //////////////////////////////////////////
     void SpriteManager::loadSpriteMetaData(SpritePtr const& _sprite, DataBlock const& _metaData)
     {
+        if (DataBlock const* flipbook = _metaData.getDataBlock(MAZE_HCS("flipbook")))
+            _sprite->setFlipbook(SpriteFlipbook::FromDataBlock(*flipbook));
+
         _sprite->set(
             _sprite->getTexture(),
             _metaData.getVec2F(MAZE_HCS("colorPosition"), Vec2S::c_zero),

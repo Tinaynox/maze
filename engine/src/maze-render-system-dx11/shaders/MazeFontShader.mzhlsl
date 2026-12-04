@@ -29,6 +29,32 @@ R"(
     };
 
     //////////////////////////////////////////
+    // Counterpart of FontGlyphAnimation::pack()
+    float2 UnpackU12x2(float value)
+    {
+        float high = floor(value / 4096.0);
+        return float2(value - high * 4096.0, high);
+    }
+
+    //////////////////////////////////////////
+    float2 GetGlyphFrameOffset(float3 animation)
+    {
+        if (animation.x == 0.0)
+            return float2(0.0, 0.0);
+
+        float2 framesAndColumns = UnpackU12x2(animation.x);
+        float2 durationAndDelay = UnpackU12x2(animation.y) * float2(0.001, 0.01);
+        float2 frameStride = UnpackU12x2(animation.z) / 4096.0;
+
+        float loopDuration = framesAndColumns.x * durationAndDelay.x + durationAndDelay.y;
+        float loopTime = fmod(u_time, loopDuration);
+        float frame = min(floor(loopTime / durationAndDelay.x), framesAndColumns.x - 1.0);
+        float row = floor((frame + 0.5) / framesAndColumns.y);
+
+        return float2(frame - row * framesAndColumns.y, row) * frameStride;
+    }
+
+    //////////////////////////////////////////
     VSOutput main(VSInput In)
     {
         VSOutput Out;
@@ -66,6 +92,7 @@ R"(
     #if (MAZE_UV1_STREAM)
         float4 uv1Stream = GetUV1Stream(instanceId);
         Out.v_uv1 = uv1Stream.x;
+        Out.v_uv0 += GetGlyphFrameOffset(uv1Stream.yzw);
     #endif
 
         Out.positionCS = MazeFinalizePositionCS(positionCS);
@@ -79,6 +106,10 @@ R"(
     Texture2D u_baseMaps[8];
     SamplerState u_baseMapsSampler[8];
     float4 u_color;
+
+    //////////////////////////////////////////
+    // Keeps emojis minified from the atlas mips as crisp as the letters (TTF pages have no mips)
+    #define GLYPH_MIP_BIAS (-0.5)
 
     //////////////////////////////////////////
     struct PSInput
@@ -97,16 +128,16 @@ R"(
     float4 main(PSInput In) : SV_Target
     {
         float4 color;
-        switch ((int)In.v_uv1)
+        switch ((int)(In.v_uv1 + 0.5))
         {
-            case 0: color = In.v_color * u_baseMaps[0].Sample(u_baseMapsSampler[0], In.v_uv0) * u_color; break;
-            case 1: color = In.v_color * u_baseMaps[1].Sample(u_baseMapsSampler[1], In.v_uv0) * u_color; break;
-            case 2: color = In.v_color * u_baseMaps[2].Sample(u_baseMapsSampler[2], In.v_uv0) * u_color; break;
-            case 3: color = In.v_color * u_baseMaps[3].Sample(u_baseMapsSampler[3], In.v_uv0) * u_color; break;
-            case 4: color = In.v_color * u_baseMaps[4].Sample(u_baseMapsSampler[4], In.v_uv0) * u_color; break;
-            case 5: color = In.v_color * u_baseMaps[5].Sample(u_baseMapsSampler[5], In.v_uv0) * u_color; break;
-            case 6: color = In.v_color * u_baseMaps[6].Sample(u_baseMapsSampler[6], In.v_uv0) * u_color; break;
-            case 7: color = In.v_color * u_baseMaps[7].Sample(u_baseMapsSampler[7], In.v_uv0) * u_color; break;
+            case 0: color = In.v_color * u_baseMaps[0].SampleBias(u_baseMapsSampler[0], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 1: color = In.v_color * u_baseMaps[1].SampleBias(u_baseMapsSampler[1], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 2: color = In.v_color * u_baseMaps[2].SampleBias(u_baseMapsSampler[2], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 3: color = In.v_color * u_baseMaps[3].SampleBias(u_baseMapsSampler[3], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 4: color = In.v_color * u_baseMaps[4].SampleBias(u_baseMapsSampler[4], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 5: color = In.v_color * u_baseMaps[5].SampleBias(u_baseMapsSampler[5], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 6: color = In.v_color * u_baseMaps[6].SampleBias(u_baseMapsSampler[6], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+            case 7: color = In.v_color * u_baseMaps[7].SampleBias(u_baseMapsSampler[7], In.v_uv0, GLYPH_MIP_BIAS) * u_color; break;
             default: color = float4(0.0, 0.0, 0.0, 0.0); break;
         }
         return color;

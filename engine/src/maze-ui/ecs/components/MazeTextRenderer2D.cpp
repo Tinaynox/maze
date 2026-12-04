@@ -492,6 +492,7 @@ namespace Maze
             m_localMatrices.clear();
             m_localColors.clear();
             m_outlineQuadsCount = 0u;
+            m_emojiQuadsCount = 0u;
             m_hasActiveColorTags = false;
 
             disableFlag(Flags::MeshDataDirty);
@@ -546,6 +547,7 @@ namespace Maze
 
         Size quadsCount = 0u;
         Size outlineQuadsCount = 0u;
+        Size emojiQuadsCount = 0u;
 
         FastVector<F32>& rowLengths = m_rowLengthsScratch;
         rowLengths.clear();
@@ -641,7 +643,7 @@ namespace Maze
                                     ++outlineQuadsCount;
                                 break;
                             case FontGlyphStorageType::Sprite:
-                                ++quadsCount;
+                                ++(glyphData.glyph->colored ? emojiQuadsCount : quadsCount);
                                 break;
                             default:
                                 break;
@@ -657,6 +659,11 @@ namespace Maze
 
                 glyphs.emplace_back(glyphData);
                 x += glyphData.glyph->advance;
+
+                if (glyphData.glyphStorageData &&
+                    (glyphData.glyphStorageData->type == FontGlyphStorageType::Sprite ||
+                     glyphData.glyphStorageData->type == FontGlyphStorageType::Entity))
+                    x = Math::Round(x);
             }
             F32 totalLength = x;
             rowLengths.push_back(totalLength);
@@ -678,6 +685,7 @@ namespace Maze
         U32 curChar = 0;
         U32 curQuadIndex = 0;
         U32 curOutlineQuadIndex = 0;
+        U32 curEmojiQuadIndex = 0;
 
         String::iterator finalTextBegin = finalText.begin();
         String::iterator it = finalText.begin();
@@ -693,11 +701,12 @@ namespace Maze
 
         S32 glyphIndex = 0;
 
-        Size totalQuadsCount = quadsCount + outlineQuadsCount;
+        Size totalQuadsCount = outlineQuadsCount + quadsCount + emojiQuadsCount;
         m_meshRenderer->resize((S32)totalQuadsCount);
         m_localMatrices.resize(totalQuadsCount);
         m_localColors.resize(totalQuadsCount);
         m_outlineQuadsCount = outlineQuadsCount;
+        m_emojiQuadsCount = emojiQuadsCount;
 
         // Build mesh
         while ((it != end) && (curChar = utf8::next(it, end)))
@@ -784,8 +793,20 @@ namespace Maze
                         }
                     }
 
-                    setGlyphQuad(outlineQuadsCount + curQuadIndex, Vec2F(glyphX, glyphY), currentGlyphColor, (*glyphData.glyph));
-                    ++curQuadIndex;
+                    if (glyphData.glyph->colored)
+                    {
+                        setGlyphQuad(
+                            outlineQuadsCount + quadsCount + curEmojiQuadIndex,
+                            Vec2F(glyphX, glyphY),
+                            ColorF128(1.0f, 1.0f, 1.0f, currentGlyphColor.a),
+                            (*glyphData.glyph));
+                        ++curEmojiQuadIndex;
+                    }
+                    else
+                    {
+                        setGlyphQuad(outlineQuadsCount + curQuadIndex, Vec2F(glyphX, glyphY), currentGlyphColor, (*glyphData.glyph));
+                        ++curQuadIndex;
+                    }
                 }
             }
 
@@ -841,9 +862,15 @@ namespace Maze
         // so only rewrite them when no color tags are active
         if (!m_hasActiveColorTags)
         {
+            Size emojiQuadsBegin = quadsCount - Math::Min(m_emojiQuadsCount, quadsCount - outlineQuadsCount);
+
             Vec4F color = m_color.toVec4F32();
-            for (Size i = outlineQuadsCount; i < quadsCount; ++i)
+            for (Size i = outlineQuadsCount; i < emojiQuadsBegin; ++i)
                 m_localColors[i] = color;
+
+            Vec4F emojiColor(1.0f, 1.0f, 1.0f, color.w);
+            for (Size i = emojiQuadsBegin; i < quadsCount; ++i)
+                m_localColors[i] = emojiColor;
         }
 
         enableFlag(Flags::ColorDirty);
@@ -884,9 +911,10 @@ namespace Maze
                 _glyph.textureCoords.position.x + _glyph.textureCoords.size.x,
                 _glyph.textureCoords.position.y + _glyph.textureCoords.size.y));
 
+        Vec3F animation = _glyph.animation.pack();
         m_meshRenderer->setUV1(
             _quadIndex,
-            Vec4F((F32)textureIndex, 0.0f, 0.0f, 0.0f));
+            Vec4F((F32)textureIndex, animation.x, animation.y, animation.z));
     }
 
     //////////////////////////////////////////
@@ -1013,6 +1041,22 @@ namespace Maze
 
         _textRenderer2D->applyAutoSize();
         _textRenderer2D->prepareForRender();
+    }
+
+    //////////////////////////////////////////
+    // A text can change font textures while it's being prepared, the texts
+    // prepared before it have to be rebuilt in the same frame
+    COMPONENT_SYSTEM_EVENT_HANDLER(TextRenderer2DFontTexturesChangedSystem,
+        MAZE_ECS_TAGS(MAZE_HS("render")),
+        MAZE_ECS_ORDER(
+            MAZE_ECS_ORDER_AFTER(MAZE_HS("TextRenderer2DSystem")),
+            MAZE_ECS_ORDER_BEFORE()),
+        Render2DPostUpdateEvent& _event,
+        Entity* _entity,
+        TextRenderer2D* _textRenderer2D)
+    {
+        if (_textRenderer2D->getFlag(TextRenderer2D::Flags::MeshDataDirty))
+            _textRenderer2D->prepareForRender();
     }
 
 

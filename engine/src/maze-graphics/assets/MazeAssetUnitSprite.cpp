@@ -199,6 +199,9 @@ namespace Maze
     //////////////////////////////////////////
     void AssetUnitSprite::applySpriteMetaData()
     {
+        if (DataBlock const* flipbook = m_data.getDataBlock(MAZE_HCS("flipbook")))
+            m_sprite->setFlipbook(SpriteFlipbook::FromDataBlock(*flipbook));
+
         // Zero default means "mirror the texture size" - Sprite::set resolves it and keeps
         // auto size tracking, so the sizes are recalculated when async texture loading finishes
         m_sprite->set(

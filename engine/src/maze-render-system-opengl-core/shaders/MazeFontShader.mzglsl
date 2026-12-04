@@ -24,6 +24,32 @@ R"(
     OUT vec4 v_color;
 
     //////////////////////////////////////////
+    // Counterpart of FontGlyphAnimation::pack()
+    vec2 UnpackU12x2(float value)
+    {
+        float high = floor(value / 4096.0);
+        return vec2(value - high * 4096.0, high);
+    }
+
+    //////////////////////////////////////////
+    vec2 GetGlyphFrameOffset(vec3 animation)
+    {
+        if (animation.x == 0.0)
+            return vec2(0.0, 0.0);
+
+        vec2 framesAndColumns = UnpackU12x2(animation.x);
+        vec2 durationAndDelay = UnpackU12x2(animation.y) * vec2(0.001, 0.01);
+        vec2 frameStride = UnpackU12x2(animation.z) / 4096.0;
+
+        float loopDuration = framesAndColumns.x * durationAndDelay.x + durationAndDelay.y;
+        float loopTime = mod(u_time, loopDuration);
+        float frame = min(floor(loopTime / durationAndDelay.x), framesAndColumns.x - 1.0);
+        float row = floor((frame + 0.5) / framesAndColumns.y);
+
+        return vec2(frame - row * framesAndColumns.y, row) * frameStride;
+    }
+
+    //////////////////////////////////////////
     void main()
     {
     
@@ -59,6 +85,7 @@ R"(
 	#if (MAZE_UV1_STREAM)
 		vec4 uv1Stream = GetUV1Stream(instanceId);
         v_uv1 = uv1Stream.x;
+        v_uv0 += GetGlyphFrameOffset(uv1Stream.yzw);
     #endif
 
         gl_Position = positionCS;
@@ -77,6 +104,10 @@ R"(
     uniform vec4 u_color;
 
     //////////////////////////////////////////
+    // Keeps emojis minified from the atlas mips as crisp as the letters (TTF pages have no mips)
+    #define GLYPH_MIP_BIAS (-0.5)
+
+    //////////////////////////////////////////
     IN vec2 v_uv0;
 	IN float v_uv1;
     IN vec4 v_color;
@@ -90,16 +121,16 @@ R"(
         MAZE_CLIP_DISTANCE_FRAGMENT;
 
 		vec4 color;
-		switch(int(v_uv1))
+		switch(int(v_uv1 + 0.5))
 		{
-			case 0: color = v_color * texture(u_baseMaps[0], v_uv0) * u_color; break;
-			case 1: color = v_color * texture(u_baseMaps[1], v_uv0) * u_color; break;
-			case 2: color = v_color * texture(u_baseMaps[2], v_uv0) * u_color; break;
-			case 3: color = v_color * texture(u_baseMaps[3], v_uv0) * u_color; break;
-			case 4: color = v_color * texture(u_baseMaps[4], v_uv0) * u_color; break;
-			case 5: color = v_color * texture(u_baseMaps[5], v_uv0) * u_color; break;
-			case 6: color = v_color * texture(u_baseMaps[6], v_uv0) * u_color; break;
-			case 7: color = v_color * texture(u_baseMaps[7], v_uv0) * u_color; break;
+			case 0: color = v_color * texture(u_baseMaps[0], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 1: color = v_color * texture(u_baseMaps[1], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 2: color = v_color * texture(u_baseMaps[2], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 3: color = v_color * texture(u_baseMaps[3], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 4: color = v_color * texture(u_baseMaps[4], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 5: color = v_color * texture(u_baseMaps[5], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 6: color = v_color * texture(u_baseMaps[6], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
+			case 7: color = v_color * texture(u_baseMaps[7], v_uv0, GLYPH_MIP_BIAS) * u_color; break;
 			default: color = vec4(0.0, 0.0, 0.0, 0.0);
 		}
         out_color = color;

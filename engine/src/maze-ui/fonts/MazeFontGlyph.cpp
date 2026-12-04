@@ -27,41 +27,35 @@
 #include "MazeUIHeader.hpp"
 #include "maze-ui/fonts/MazeFontGlyph.hpp"
 #include "maze-ui/fonts/MazeTrueTypeFont.hpp"
+#include "maze-graphics/MazeSprite.hpp"
+#include "maze-graphics/MazeTexture2D.hpp"
 
 
 //////////////////////////////////////////
 namespace Maze
 {
     //////////////////////////////////////////
-    // Struct SpriteFontGlyphData
-    //
-    //////////////////////////////////////////
-    FontGlyph const& SpriteFontGlyphData::ensureGlyph(U32 _fontSize)
+    static F32 PackU12x2(F32 _low, F32 _high)
     {
-        Map<U32, FontGlyph>::iterator it = glyphs.find(_fontSize);
-        if (it != glyphs.end())
-            return it->second;
-
-        F32 p = (F32)_fontSize / (F32)spriteGlyphFontSize;
-        FontGlyph& glyph = glyphs[_fontSize];
-        glyph.advance = spriteGlyph.advance * p;
-        glyph.bounds.position = spriteGlyph.bounds.position * p;
-        glyph.bounds.size = spriteGlyph.bounds.size * p;
-        glyph.texture = spriteGlyph.texture;
-        glyph.textureCoords = spriteGlyph.textureCoords;
-        glyph.textureRect = spriteGlyph.textureRect;
-
-        return glyph;
+        U32 low = (U32)Math::Clamp(Math::Round(_low), 0.0f, 4095.0f);
+        U32 high = (U32)Math::Clamp(Math::Round(_high), 0.0f, 4095.0f);
+        return (F32)(low | (high << 12));
     }
 
+
     //////////////////////////////////////////
-    void SpriteFontGlyphData::collectAllTextures(U32 _fontSize, bool _bold, Vector<Texture2DPtr>& _result) const
+    // Struct FontGlyphAnimation
+    //
+    //////////////////////////////////////////
+    Vec3F FontGlyphAnimation::pack() const
     {
-        if (spriteGlyph.texture)
-        {
-            if (eastl::find(_result.begin(), _result.end(), spriteGlyph.texture) == _result.end())
-                _result.push_back(spriteGlyph.texture);
-        }
+        if (framesCount <= 1u)
+            return Vec3F::c_zero;
+
+        return Vec3F(
+            PackU12x2((F32)framesCount, (F32)columns),
+            PackU12x2(Math::Max(1.0f, frameDuration * 1000.0f), loopDelay * 100.0f),
+            PackU12x2(frameStride.x * 4096.0f, frameStride.y * 4096.0f));
     }
 
 
@@ -100,7 +94,6 @@ namespace Maze
     {
         if (trueTypeFont)
             trueTypeFont->collectAllTextures(_fontSize, _bold, _result);
-        spriteData.collectAllTextures(_fontSize, _bold, _result);
     }
 
     //////////////////////////////////////////

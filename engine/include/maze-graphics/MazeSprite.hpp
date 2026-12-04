@@ -41,6 +41,7 @@
 #include "maze-core/utils/MazeManagedSharedObject.hpp"
 #include "maze-core/system/MazeInputEvent.hpp"
 #include "maze-core/containers/MazeFastVector.hpp"
+#include "maze-core/math/MazeRect2.hpp"
 
 
 //////////////////////////////////////////
@@ -70,6 +71,43 @@ namespace Maze
         F32 bottom;
         F32 right;
         F32 top;        
+    };
+
+
+    //////////////////////////////////////////
+    // Struct SpriteFlipbook
+    //
+    // Frame animation laid out as a grid, left to right, top to bottom.
+    // Described by the 'flipbook' block of the sprite asset unit (.mzmeta)
+    //
+    //////////////////////////////////////////
+    struct MAZE_GRAPHICS_API SpriteFlipbook
+    {
+        //////////////////////////////////////////
+        static SpriteFlipbook FromDataBlock(DataBlock const& _dataBlock);
+
+        //////////////////////////////////////////
+        inline bool isAnimated() const { return framesCount > 1; }
+
+        //////////////////////////////////////////
+        inline bool operator==(SpriteFlipbook const& _other) const
+        {
+            return columns == _other.columns
+                && rows == _other.rows
+                && framesCount == _other.framesCount
+                && framesPerSecond == _other.framesPerSecond
+                && loopDelay == _other.loopDelay;
+        }
+
+        //////////////////////////////////////////
+        inline bool operator!=(SpriteFlipbook const& _other) const { return !(*this == _other); }
+
+        S32 columns = 1;
+        S32 rows = 1;
+        S32 framesCount = 1;
+        F32 framesPerSecond = 12.0f;
+        // Seconds the last frame is held before the animation restarts
+        F32 loopDelay = 0.0f;
     };
 
 
@@ -194,6 +232,18 @@ namespace Maze
         inline SpriteSliceBorder const& getSliceBorder() const { return m_sliceBorder; }
 
         //////////////////////////////////////////
+        // The color rect of a flipbook sprite is its first frame
+        void setFlipbook(SpriteFlipbook const& _flipbook);
+
+        //////////////////////////////////////////
+        inline SpriteFlipbook const& getFlipbook() const { return m_flipbook; }
+
+        //////////////////////////////////////////
+        // Rect of the flipbook frame inside the texture, in pixels
+        Rect2F getFrameRect(S32 _frameIndex) const;
+
+
+        //////////////////////////////////////////
         void updateTextureCoords();
 
     public:
@@ -237,6 +287,9 @@ namespace Maze
         // Invoked when the texture receives new pixel data (e.g. async loading finished)
         void notifyTextureLoaded(Texture2D* _texture);
 
+        //////////////////////////////////////////
+        void updateAutoSize();
+
     protected:
         HashedString m_name;
         Texture2DPtr m_texture;
@@ -251,7 +304,9 @@ namespace Maze
 
         SpriteSliceBorder m_sliceBorder;
 
-        // True while colorSize/nativeSize mirror the texture size,
+        SpriteFlipbook m_flipbook;
+
+        // True while colorSize/nativeSize mirror the texture (or flipbook frame) size,
         // so they are recalculated when the texture data arrives
         bool m_autoSize = false;
     };

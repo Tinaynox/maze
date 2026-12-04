@@ -108,6 +108,19 @@ namespace Maze
                         if (!_assetFile->getAssetUnit<AssetUnitFont>())
                             _assetFile->addAssetUnit(AssetUnitFont::Create(_assetFile));
                     }
+                    else
+                    if (_extension == MAZE_HCS("mzfontextension"))
+                    {
+                        if (FontManager::GetInstancePtr())
+                            FontManager::GetInstancePtr()->m_pendingFontExtensions.push_back(_assetFile);
+                    }
+                });
+
+            AssetManager::GetInstancePtr()->eventAssetsDirectoryPathAdded.subscribe(
+                [](Path const& _path)
+                {
+                    if (FontManager::GetInstancePtr())
+                        FontManager::GetInstancePtr()->applyPendingFontExtensions();
                 });
 
             AssetManager::GetInstancePtr()->eventAssetFileMoved.subscribe(
@@ -133,6 +146,49 @@ namespace Maze
         }
 
         return true;
+    }
+
+    //////////////////////////////////////////
+    void FontManager::applyPendingFontExtensions()
+    {
+        Vector<AssetFilePtr> extensions;
+        extensions.swap(m_pendingFontExtensions);
+
+        for (AssetFilePtr const& assetFile : extensions)
+            applyFontExtension(assetFile);
+    }
+
+    //////////////////////////////////////////
+    void FontManager::applyFontExtension(AssetFilePtr const& _assetFile)
+    {
+        DataBlock dataBlock;
+        MAZE_ERROR_RETURN_IF(
+            !_assetFile->readToDataBlock(dataBlock),
+            "Failed to read font extension '%s'!", _assetFile->getFileName().toUTF8().c_str());
+
+        CString spritesFrom = dataBlock.getCString(MAZE_HCS("spritesFrom"));
+        MAZE_ERROR_RETURN_IF(
+            !spritesFrom,
+            "Font extension '%s' has no spritesFrom!", _assetFile->getFileName().toUTF8().c_str());
+
+        for (DataBlock::DataBlockIndex i = 0; i < dataBlock.getDataBlocksCount(); ++i)
+        {
+            DataBlock const* targetBlock = dataBlock.getDataBlock(i);
+            if (targetBlock->getName() != MAZE_HCS("target"))
+                continue;
+
+            CString targetName = targetBlock->getCString(MAZE_HCS("font"));
+            if (!targetName)
+                continue;
+
+            // Editor fonts don't exist in the player
+            FontLibraryData const* targetData = getFontLibraryData(targetName);
+            if (!targetData || !targetData->font)
+                continue;
+
+            FontPtr const target = targetData->font;
+            target->addSpritesSource(MAZE_HASHED_CSTRING(spritesFrom));
+        }
     }
 
     //////////////////////////////////////////

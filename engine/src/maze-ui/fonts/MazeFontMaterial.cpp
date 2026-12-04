@@ -41,6 +41,11 @@
 namespace Maze
 {
     //////////////////////////////////////////
+    // Size of u_baseMaps in the font shaders
+    static Size const c_fontTexturesMax = 8u;
+
+
+    //////////////////////////////////////////
     void FontMaterialRenderData::updateMaterialUniforms()
     {
         if (!material)
@@ -323,6 +328,10 @@ namespace Maze
 
         Vector<Texture2DPtr> textures;
         m_font->collectAllTextures(_fontSize, _bold, textures);
+        MAZE_ERROR_IF(
+            textures.size() > c_fontTexturesMax,
+            "Font '%s' needs %u textures at size %u, but the font shader supports only %u!",
+            m_font->getName().c_str(), (U32)textures.size(), _fontSize, (U32)c_fontTexturesMax);
         data->textures.resize(textures.size());
         for (S32 i = 0, in = (S32)data->textures.size(); i < in; ++i)
             data->textures[i] = textures[i].get();
@@ -331,6 +340,8 @@ namespace Maze
             data->textureIndices[data->textures[i]] = i;
 
         data->updateMaterialUniforms();
+
+        data->textureHolders.swap(textures);
     }
 
     //////////////////////////////////////////

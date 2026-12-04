@@ -27,7 +27,10 @@
 #include "MazeUIHeader.hpp"
 #include "maze-ui/ecs/components/MazeSystemTooltip2D.hpp"
 #include "maze-ui/ecs/components/MazeUIElement2D.hpp"
-#include "maze-ui/ecs/components/MazeOverlayLayout2D.hpp"
+#include "maze-ui/ecs/components/MazeTextRenderer2D.hpp"
+#include "maze-ui/ecs/helpers/MazeUIHelper.hpp"
+#include "maze-ui/managers/MazeUIManager.hpp"
+#include "maze-ui/managers/MazeFontMaterialManager.hpp"
 #include "maze-core/ecs/MazeEntity.hpp"
 #include "maze-core/ecs/MazeEcsScene.hpp"
 #include "maze-core/ecs/components/MazeName.hpp"
@@ -36,11 +39,11 @@
 #include "maze-core/ecs/events/MazeEcsCoreEvents.hpp"
 #include "maze-graphics/ecs/components/MazeCanvas.hpp"
 #include "maze-graphics/ecs/components/MazeSpriteRenderer2D.hpp"
-#include "maze-graphics/ecs/components/MazeSystemTextRenderer2D.hpp"
+#include "maze-graphics/ecs/components/MazeAbstractTextRenderer2D.hpp"
 #include "maze-graphics/ecs/components/MazeRenderMask.hpp"
 #include "maze-graphics/ecs/helpers/MazeSpriteHelper.hpp"
-#include "maze-graphics/ecs/helpers/MazeSystemUIHelper.hpp"
 #include "maze-graphics/managers/MazeMaterialManager.hpp"
+#include "maze-graphics/MazeSprite.hpp"
 #include "maze-core/math/MazeMath.hpp"
 #include "maze-core/managers/MazeInputManager.hpp"
 
@@ -50,7 +53,45 @@ namespace Maze
 {
     //////////////////////////////////////////
     static S32 const c_tooltipZ = 1000000;
-    static F32 const c_tooltipGap = 3.0f;
+    static F32 const c_tooltipGap = 4.0f;
+    static F32 const c_tooltipTextWidthMax = 380.0f;
+    static U32 const c_tooltipFontSize = 12u;
+    static Vec2F const c_tooltipPadding = Vec2F(9.0f, 6.0f);
+    static F32 const c_tooltipPanelPixelsPerUnitMultiplier = 2.0f;
+    static F32 const c_tooltipShadowPixelsPerUnitMultiplier = 4.0f;
+    static F32 const c_tooltipShadowSpread = 7.0f;
+    static F32 const c_tooltipShadowDrop = 2.0f;
+    static ColorU32 const c_tooltipPanelColor = ColorU32(74, 78, 92, 255);
+    static ColorU32 const c_tooltipFlatPanelColor = ColorU32(38, 40, 47, 250);
+    static ColorU32 const c_tooltipShadowColor = ColorU32(0, 0, 0, 150);
+    static ColorU32 const c_tooltipTextColor = ColorU32(228, 230, 236, 255);
+
+
+    //////////////////////////////////////////
+    static SpriteRenderer2DPtr CreateTooltipBackground(
+        SpritePtr const& _sprite,
+        F32 _pixelsPerUnitMultiplier,
+        ColorU32 const& _color,
+        Vec2F const& _position,
+        S32 _z,
+        Transform2DPtr const& _parent,
+        EcsScene* _scene)
+    {
+        SpriteRenderer2DPtr background = SpriteHelper::CreateSprite(
+            _sprite,
+            Vec2F::c_zero,
+            _position,
+            MaterialManager::GetCurrentInstance()->getSpriteMaterial(),
+            _parent,
+            _scene,
+            Vec2F::c_zero,
+            Vec2F::c_zero);
+        background->setColor(_color);
+        background->setPixelsPerUnitMultiplier(_pixelsPerUnitMultiplier);
+        background->getTransform()->setZ(_z);
+
+        return background;
+    }
 
 
     //////////////////////////////////////////
@@ -135,7 +176,10 @@ namespace Maze
         m_text = _text;
 
         if (m_viewText)
+        {
             m_viewText->setText(m_text);
+            m_viewLayoutDirty = true;
+        }
     }
 
     //////////////////////////////////////////
@@ -167,6 +211,10 @@ namespace Maze
             return;
 
         m_viewEntity->setActiveSelf(true);
+
+        if (m_viewLayoutDirty)
+            updateViewLayout();
+
         updateViewPosition();
     }
 
@@ -187,48 +235,108 @@ namespace Maze
 
         Transform2DPtr canvasTransform = canvas->getEntityRaw()->getComponent<Transform2D>();
 
-        SpriteRenderer2DPtr background = SpriteHelper::CreateSprite(
-            SpritePtr(),
-            Vec2F::c_zero,
-            Vec2F::c_zero,
-            MaterialManager::GetCurrentInstance()->getSpriteMaterial(),
-            canvasTransform,
-            scene,
-            Vec2F::c_zero,
-            Vec2F(0.0f, 1.0f));
-        background->setColor(ColorU32{ 35, 35, 40, 240 });
-
-        m_viewEntity = background->getEntity();
-        m_viewEntity->ensureComponent<Name>("Tooltip");
-        m_viewTransform = background->getTransform();
+        m_viewEntity = scene->createEntity("Tooltip");
+        m_viewTransform = m_viewEntity->ensureComponent<Transform2D>();
+        m_viewTransform->setParent(canvasTransform);
+        m_viewTransform->setAnchor(Vec2F::c_zero);
+        m_viewTransform->setPivot(Vec2F(0.0f, 1.0f));
         m_viewTransform->setZ(c_tooltipZ);
 
-        if (RenderMask* renderMask = getEntityRaw()->getComponentRaw<RenderMask>())
-            m_viewEntity->ensureComponent<RenderMask>()->setMask(renderMask->getMask());
+        UIManager* uiManager = UIManager::GetInstancePtr();
+        SpritePtr const& panelSprite = uiManager->getTooltipPanelSprite();
+        SpritePtr const& shadowSprite = uiManager->getTooltipShadowSprite();
 
-        OverlayLayout2DPtr layout = m_viewEntity->ensureComponent<OverlayLayout2D>();
-        layout->setPadding(4.0f, 4.0f, 2.0f, 2.0f);
-        layout->setAutoWidth(true);
-        layout->setAutoHeight(true);
-        layout->setUseChildrenPreferredSize(true);
+        SpriteRenderer2DPtr shadow;
+        if (shadowSprite)
+        {
+            shadow = CreateTooltipBackground(
+                shadowSprite,
+                c_tooltipShadowPixelsPerUnitMultiplier,
+                c_tooltipShadowColor,
+                Vec2F(-c_tooltipShadowSpread, -c_tooltipShadowSpread - c_tooltipShadowDrop),
+                1,
+                m_viewTransform,
+                scene);
+            m_viewShadowTransform = shadow->getTransform();
+        }
 
-        m_viewText = SystemUIHelper::CreateSystemText(
+        SpriteRenderer2DPtr panel = CreateTooltipBackground(
+            panelSprite,
+            c_tooltipPanelPixelsPerUnitMultiplier,
+            panelSprite ? c_tooltipPanelColor : c_tooltipFlatPanelColor,
+            Vec2F::c_zero,
+            2,
+            m_viewTransform,
+            scene);
+        m_viewPanelTransform = panel->getTransform();
+
+        m_viewText = UIHelper::CreateTextOrSystemText(
             m_text.c_str(),
-            8,
+            FontMaterialManager::GetInstancePtr()->getDefaultFontMaterial(),
+            c_tooltipFontSize,
             HorizontalAlignment2D::Left,
             VerticalAlignment2D::Top,
             Vec2F::c_zero,
-            Vec2F::c_zero,
+            Vec2F(c_tooltipPadding.x, -c_tooltipPadding.y),
             m_viewTransform,
             scene,
-            Vec2F::c_zero,
-            Vec2F::c_zero);
-        m_viewText->setColor(ColorU32{ 235, 235, 235 });
+            Vec2F(0.0f, 1.0f),
+            Vec2F(0.0f, 1.0f));
+        m_viewText->setColor(c_tooltipTextColor);
+        m_viewText->setPixelPerfect(true);
+
+        m_viewTextTransform = m_viewText->getEntityRaw()->ensureComponent<Transform2D>();
+        m_viewTextTransform->setZ(3);
 
         if (RenderMask* renderMask = getEntityRaw()->getComponentRaw<RenderMask>())
-            m_viewText->getEntityRaw()->ensureComponent<RenderMask>()->setMask(renderMask->getMask());
+        {
+            S32 mask = renderMask->getMask();
+
+            if (shadow)
+                shadow->getEntityRaw()->ensureComponent<RenderMask>()->setMask(mask);
+
+            panel->getEntityRaw()->ensureComponent<RenderMask>()->setMask(mask);
+            m_viewText->getEntityRaw()->ensureComponent<RenderMask>()->setMask(mask);
+        }
+
+        m_viewLayoutDirty = true;
 
         return true;
+    }
+
+    //////////////////////////////////////////
+    void SystemTooltip2D::updateViewLayout()
+    {
+        TextRenderer2D* textRenderer = m_viewText->castRaw<TextRenderer2D>();
+
+        if (textRenderer)
+            textRenderer->setWidthPolicy(TextRenderer2DWidthPolicy::None);
+
+        m_viewText->enableFlag(AbstractTextRenderer2D::Flags::MeshDataDirty);
+        Vec2F textSize = m_viewText->calculatePreferredSize();
+        F32 textWidth = Math::Ceil(textSize.x);
+
+        if (textRenderer && textWidth > c_tooltipTextWidthMax)
+        {
+            m_viewTextTransform->setSize(Vec2F(c_tooltipTextWidthMax, 0.0f));
+            textRenderer->setWidthPolicy(TextRenderer2DWidthPolicy::WordWrap);
+            textRenderer->enableFlag(AbstractTextRenderer2D::Flags::MeshDataDirty);
+
+            textSize = textRenderer->calculatePreferredSize();
+            textWidth = c_tooltipTextWidthMax;
+        }
+
+        F32 textHeight = Math::Ceil(textSize.y);
+        m_viewTextTransform->setSize(Vec2F(textWidth, textHeight));
+
+        Vec2F viewSize = Vec2F(Math::Ceil(textSize.x), textHeight) + c_tooltipPadding * 2.0f;
+        m_viewTransform->setSize(viewSize);
+        m_viewPanelTransform->setSize(viewSize);
+
+        if (m_viewShadowTransform)
+            m_viewShadowTransform->setSize(viewSize + Vec2F(c_tooltipShadowSpread * 2.0f));
+
+        m_viewLayoutDirty = false;
     }
 
     //////////////////////////////////////////
@@ -263,6 +371,9 @@ namespace Maze
 
         m_viewEntity.reset();
         m_viewTransform.reset();
+        m_viewPanelTransform.reset();
+        m_viewShadowTransform.reset();
+        m_viewTextTransform.reset();
         m_viewText.reset();
     }
 
